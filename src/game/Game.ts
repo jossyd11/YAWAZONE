@@ -78,6 +78,7 @@ import { markLate } from '../render/water/refraction';
 import { SocialFeature } from './social/SocialFeature';
 import { SocialUi } from './social/SocialUi';
 import { scaledCount, type DailyChallenge, type EndCause, type RunSetup } from '../core/social';
+import type { RunMode } from '../core/leaderboard/boards';
 import { FALLS_AUDIO, fallsMix, waterAt, waterLayout, type FallsMix, type Listener, type WaterLayout } from '../core/water';
 import { distanceToFootprint, FOOTPRINTS } from '../core/vehicles/footprint';
 import { SHOT, burnAlong, easeAim, shotSlope as solveSlope, traceShot, type ShotTrace, type ShotWorld } from '../core/combat/aimSolve';
@@ -550,7 +551,11 @@ export class Game {
   // ---- sim state ----
   phase: Phase = 'title';
   /** Which kind of run is under way, for the run events. */
-  private runMode: 'standard' | 'daily' = 'standard';
+  private runMode: RunMode = 'standard';
+  /** The friend's challenge code the run in progress (or just finished) is playing, or null. */
+  private runChallengeCode: string | null = null;
+  /** A code from an invite link: the title's start button plays it. Cleared when the run starts. */
+  private pendingChallenge: string | null = null;
   /** Counts runs started this session. Names a run so it is only ever submitted once. */
   private runSerial = 0;
   private time = 0;
@@ -697,7 +702,7 @@ export class Game {
     $('btn-fullscreen').addEventListener('click', () => this.toggleFullscreen());
     this.refreshTouchTitle();
 
-    $('btn-start').addEventListener('click', () => this.startRun());
+    $('btn-start').addEventListener('click', () => this.startRun(this.pendingChallenge ? this.social.challengeForCode(this.pendingChallenge) : null));
     $('btn-again').addEventListener('click', () => this.startRun(this.social.againChallenge()));
     // restart the same challenge, even if the date has rolled over since it began
     $('btn-restart').addEventListener('click', () => this.startRun(this.social.daily));
@@ -857,9 +862,9 @@ export class Game {
   }
 
   /** Set by main.ts. Called when a run begins (the game itself knows nothing about OpenGame). */
-  onRunStart?: (info: { runId: number; mode: 'standard' | 'daily' }) => void;
+  onRunStart?: (info: { runId: number; mode: RunMode }) => void;
   /** Set by main.ts. Called once when a run ends, with the plain numbers of that run. */
-  onRunEnd?: (info: { runId: number; mode: 'standard' | 'daily'; cause: string; score: number; kills: number; flow: number; freed: number; durationMs: number; tier: number; newPersonalBest: boolean }) => void;
+  onRunEnd?: (info: { runId: number; mode: RunMode; challengeCode: string | null; cause: string; score: number; kills: number; flow: number; freed: number; durationMs: number; tier: number; newPersonalBest: boolean }) => void;
 
   /**
    * Set by main.ts. Called once per rendered frame, just before the ground lift, so visual-only add-ons (the OG
@@ -875,6 +880,22 @@ export class Game {
   /** OG Radio is playing and the player chose it: silence the game's own music (not its sound effects). */
   setMusicSuppressed(on: boolean): void {
     this.audio.setMusicSuppressed(on);
+  }
+
+  /** A friend's invite code: the title's start button plays that challenge. Pass null to clear it. */
+  setPendingChallenge(code: string | null): void {
+    this.pendingChallenge = code;
+  }
+
+  /** Starts the challenge for `code` now (from the player's click on "Play it now"). */
+  startChallenge(code: string): void {
+    if (this.phase === 'playing') return;
+    this.startRun(this.social.challengeForCode(code));
+  }
+
+  /** The challenge a friend's code stands for, for the title banner (its modifier is shown). */
+  previewChallenge(code: string): { modifierId: string } {
+    return { modifierId: this.social.challengeForCode(code).modifierId };
   }
 
   /** The host page's mute button. Does not touch the player's saved sound setting. */
@@ -928,7 +949,9 @@ export class Game {
     this.placePizzas();
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
     this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
-    this.runMode = daily ? 'daily' : 'standard';
+    this.runMode = daily?.code ? 'challenge' : daily ? 'daily' : 'standard';
+    this.runChallengeCode = daily?.code ?? null;
+    this.pendingChallenge = null;
     this.runSerial++;
     this.onRunStart?.({ runId: this.runSerial, mode: this.runMode });
   }
@@ -1156,7 +1179,7 @@ export class Game {
       STORE.set('best', String(this.best));
     }
     this.social.endRun(e.cause, { runScore: this.stats.score, alliesFreed: this.freedCount, enemiesDefeated: this.stats.kills, contractsCompleted: this.missions.completedCount, region: this.region, simNow: this.time });
-    this.onRunEnd?.({ runId: this.runSerial, mode: this.runMode, cause: e.cause, score: this.stats.score, kills: this.stats.kills, flow: this.flow.best, freed: this.freedCount, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier, newPersonalBest });
+    this.onRunEnd?.({ runId: this.runSerial, mode: this.runMode, challengeCode: this.runChallengeCode, cause: e.cause, score: this.stats.score, kills: this.stats.kills, flow: this.flow.best, freed: this.freedCount, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier, newPersonalBest });
     const daily = this.social.endText(e.cause);
     const text = daily ?? (e.cause === 'retire' ? LOSE_TEXT.retire : e.win ? (this.freedCount > 0 ? WIN_TEXT_SQUAD : WIN_TEXT) : e.cause === 'robots' || e.cause === 'collapse' ? LOSE_TEXT[e.cause] : LOSE_TEXT.retire);
     const panel = document.querySelector('#end .panel') as HTMLElement;

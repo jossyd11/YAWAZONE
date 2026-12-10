@@ -2,6 +2,7 @@ import { Rng } from '../rng';
 import { DEFAULT_MISSION_ORDER } from '../missions';
 import { DAILY_MODIFIERS } from './modifiers';
 import { addDays, dailySeed, daysBetween, hash32 } from './dailySeed';
+import { challengeSeed } from './challengeCode';
 import { isDateKey } from './types';
 
 /**
@@ -22,10 +23,21 @@ export interface DailyChallenge {
   /** The contract rotation, a seeded order of the contract kinds. */
   readonly contractIds: readonly string[];
   readonly cageAnchorSeed: number;
+  /** Set only on a friend's challenge (see `generateChallenge`): the code it came from. `date` then holds the same code. */
+  readonly code?: string;
 }
 
 export function generateDailyChallenge(date: string, gameVersion: string): DailyChallenge {
-  const seed = dailySeed(date, gameVersion);
+  return draw(dailySeed(date, gameVersion), date);
+}
+
+/** The challenge a friend's invite code stands for. Same shape and rules as a daily, with its own seed. */
+export function generateChallenge(code: string, gameVersion: string): DailyChallenge {
+  return Object.freeze({ ...draw(challengeSeed(code, gameVersion), code), code });
+}
+
+/** One draw from a seed, in a fixed order. `label` is the date for a daily and the code for a challenge. */
+function draw(seed: number, date: string): DailyChallenge {
   const rng = new Rng(seed);
   const mod = rng.pick(DAILY_MODIFIERS);
   // Fisher-Yates over a copy of the default rotation

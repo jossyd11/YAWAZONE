@@ -1,4 +1,5 @@
-import { encodeShareCode, type RunSummary } from '../../core/social';
+import { encodeShareCode, onOpenGame, ownAddressLink, siteLabelFor, type RunSummary } from '../../core/social';
+import { ogService } from '../../platform/og';
 import { modName, scoreText, t } from '../../i18n/strings';
 import { renderShareCard, type CardVariant } from '../../render/social/shareCard';
 
@@ -9,17 +10,20 @@ import { renderShareCard, type CardVariant } from '../../render/social/shareCard
  * the card is drawn locally and the link is only text.
  */
 
-/** The game's own address with the share code, and no other query (so `?debug` never leaks). */
+/**
+ * The game's own address with the share code, and no other query (so `?debug` never leaks). On OpenGame this is null:
+ * the game's own `*.opengame.gg` address is never shared (see core/social/shareLinks.ts), so the share is the image
+ * and text only. "Challenge a friend" is the way to send a link there.
+ */
 export function shareLink(summary: RunSummary): string | null {
   const code = encodeShareCode({ d: summary.date, s: summary.score, a: summary.alliesFreed, f: summary.faction });
   if (!code) return null;
-  return `${location.origin}${location.pathname}?c=${code}`;
+  return ownAddressLink(ogService.mode, location.origin, location.pathname, location.hostname, code);
 }
 
-/** What the card prints at the bottom: host and path, without the scheme or the file name. */
+/** What the card prints at the bottom: host and path off OpenGame, "YAWAZONE on OpenGame" on it. */
 export function siteLabel(): string {
-  const path = location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
-  return `${location.host}${path}`;
+  return siteLabelFor(ogService.mode, location.host, location.hostname, location.pathname);
 }
 
 export interface ShareOutcome {
@@ -91,7 +95,9 @@ export class CardCache {
 export async function shareRun(v: CardVariant, cards: CardCache): Promise<ShareOutcome> {
   const s = cards.summary;
   const link = shareLink(s);
-  if (!link) return { status: t('end.shareFailed'), ms: 0 };
+  // no link is fine on OpenGame (the image and text go alone); anywhere else a missing link means the code failed
+  const imageOnly = link === null && onOpenGame(ogService.mode, location.hostname);
+  if (!link && !imageOnly) return { status: t('end.shareFailed'), ms: 0 };
   const { blob: blobP, ms: msP } = cards.get(v);
   const blob = await blobP;
   const ms = await msP;
@@ -101,7 +107,7 @@ export async function shareRun(v: CardVariant, cards: CardCache): Promise<ShareO
   if (file && typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
     try {
       const at = performance.now();
-      const p = navigator.share({ files: [file], title: t('share.title'), text, url: link });
+      const p = navigator.share({ files: [file], title: t('share.title'), text, ...(link ? { url: link } : {}) });
       await p;
       return { status: t('end.shared'), ms, at };
     } catch (e) {
@@ -112,6 +118,7 @@ export async function shareRun(v: CardVariant, cards: CardCache): Promise<ShareO
   }
   const at = performance.now();
   download(blob, name);
+  if (!link) return { status: t('end.savedImageOnly'), ms, at };
   const copied = await copy(link);
   return copied ? { status: t('end.saved'), ms, at } : { status: t('end.savedNoCopy'), link, ms, at };
 }

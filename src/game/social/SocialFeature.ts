@@ -1,5 +1,5 @@
 import {
-  DailyRun, buildRunSummary, generateDailyChallenge, loadProgress, outcomeFor, recordRun, runSetup, utcDayKey, writeProgress,
+  DailyRun, buildRunSummary, generateChallenge, generateDailyChallenge, loadProgress, outcomeFor, recordRun, runSetup, utcDayKey, writeProgress,
   NEUTRAL_MODS, bestFor, type DailyChallenge, type EndCause, type RunMods, type RunSetup, type RunSummary, type SocialProgress,
 } from '../../core/social';
 import type { SaveStorage } from '../../core/regions/saveGame';
@@ -22,7 +22,7 @@ export interface RunEndStats {
 /** What `SocialFeature` asks of the UI (implemented by `SocialUi`; absent in tests and with the flag off). */
 export interface SocialUiPort {
   refreshTitle(): void;
-  tick(modifierId: string | null, left: number | null): void;
+  tick(modifierId: string | null, left: number | null, kind?: 'daily' | 'challenge'): void;
   showEnd(summary: RunSummary | null, newBest: boolean): void;
   hideEnd(): void;
   /** Called right after each `gr.render()`, while the drawing buffer is still valid. */
@@ -57,6 +57,8 @@ export class SocialFeature {
   private setup: RunSetup = runSetup(null);
   private progressState: SocialProgress;
   private lastWasDaily = false;
+  /** The friend's challenge the last run played, so AGAIN plays the same one. It is never recorded as a daily. */
+  private lastChallenge: DailyChallenge | null = null;
   private last: RunEndResult | null = null;
   private ui: SocialUiPort | null = null;
 
@@ -71,7 +73,7 @@ export class SocialFeature {
 
   /** Per-frame UI tick (the daily timer pill). */
   tickHud(simNow: number): void {
-    this.ui?.tick(this.run ? this.run.challenge.modifierId : null, this.timeLeft(simNow));
+    this.ui?.tick(this.run ? this.run.challenge.modifierId : null, this.timeLeft(simNow), this.run?.challenge.code ? 'challenge' : 'daily');
   }
 
   /** Per-frame, right after the frame is rendered (frame capture for the share card). */
@@ -122,10 +124,16 @@ export class SocialFeature {
     return generateDailyChallenge(date, GAME_VERSION);
   }
 
+  /** The challenge a friend's invite code stands for. The same code gives the same world on every device. */
+  challengeForCode(code: string): DailyChallenge {
+    return generateChallenge(code, GAME_VERSION);
+  }
+
   /** Starts a run: a daily one when `daily` is given, otherwise a normal one. */
   beginRun(daily: DailyChallenge | null, simNow: number): RunSetup {
     const d = this.enabled ? daily : null;
     this.run = d ? new DailyRun(d, simNow) : null;
+    this.lastChallenge = null;
     this.setup = runSetup(d);
     this.last = null;
     this.ui?.hideEnd();
@@ -146,9 +154,13 @@ export class SocialFeature {
   endRun(cause: EndCause, stats: RunEndStats): RunEndResult | null {
     const run = this.run;
     this.run = null;
-    this.lastWasDaily = !!run;
+    // a friend's challenge is not today's Daily: it is never recorded in the daily best, the days played or the week
+    const isChallenge = !!run?.challenge.code;
+    this.lastWasDaily = !!run && !isChallenge;
+    this.lastChallenge = isChallenge ? run!.challenge : null;
     this.setup = runSetup(null);
-    if (!run) {
+    if (!run || isChallenge) {
+      this.last = null;
       this.ui?.showEnd(null, false);
       return null;
     }
@@ -192,7 +204,9 @@ export class SocialFeature {
 
   /** What "again" should start: today's challenge if the last run was a daily (S1-R6), else a normal run. */
   againChallenge(): DailyChallenge | null {
-    return this.enabled && this.lastWasDaily ? this.todayChallenge() : null;
+    if (!this.enabled) return null;
+    if (this.lastChallenge) return this.lastChallenge; // the same friend's challenge again, same seed
+    return this.lastWasDaily ? this.todayChallenge() : null;
   }
 
   /** Debug only (`__chagy.previewCards`): render both share cards for any summary. */

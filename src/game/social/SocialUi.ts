@@ -68,8 +68,8 @@ export class SocialUi implements SocialUiPort {
     this.panel.refresh();
   }
 
-  tick(modifierId: string | null, left: number | null): void {
-    this.hud.update(modifierId, left);
+  tick(modifierId: string | null, left: number | null, kind: 'daily' | 'challenge' = 'daily'): void {
+    this.hud.update(modifierId, left, kind);
   }
 
   showEnd(summary: RunSummary | null, newBest: boolean): void {

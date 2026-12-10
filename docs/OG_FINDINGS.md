@@ -68,3 +68,24 @@ Own findings fixed along the way (not platform findings): the isolation test cau
 ## Runs 25 to 32: SPEC 5, 2026-12-10
 
 `opengame check . --build` ran after each SPEC 5 change set. Every run exited 0 with the same three heuristic findings and nothing new, including after the SDK's radio client and picker entered the build. The `ice-server` evidence moves with the chunk hash and still points at `r.present.stun`. No `fault: platform` finding. Final bundle: 44 files, 13,594,059 bytes.
+
+## Runs 33 to 44: SPEC 6, 2026-12-10
+
+`opengame check . --build` ran after each SPEC 6 change set. One run failed, `fault: game`, `certainty: certain`, and I fixed it in the game as the repair loop says:
+
+| After | Finding | Evidence | Fix | Result |
+|---|---|---|---|---|
+| `players` set in `opengame.json` | `manifest_invalid`, exit 1 | `players: Too small: expected number to be >=2` for `{ mode: "private", min: 1, max: 1 }` (the value the brief suggested) | Restored `"players": "auto"`. A value with `max: 2` would claim a two-player game. | Next run exit 0 |
+
+All other runs exited 0 with the same three heuristic findings and nothing new. No `fault: platform` finding. Final bundle: 44 files, 13,600,371 bytes.
+
+## Deploy 1: first private preview, 2026-12-10
+
+Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commit `ab5e17d`, which contains SPEC 1 to 6). Before the deploy: `forbidden-scan` clean, 669 tests pass, `opengame check . --build` exit 0.
+
+- **Account note:** before deploying I found an older game on the account, "Yawa Zone: Last Broadcast", with status taken down ("Nobody can play this game now"). The owner said they deleted it or knew why it was gone, so the deploy went ahead as a new game. I did not link to it.
+- **Result:** the deploy went to `ready` and `done: true`. The server checks returned one finding, `engine` (state `inconclusive`, certainty `heuristic`, `fault: unknown`, `retry: never`): "Built with Three.js r187. The playtest checks that it runs." By the repair loop `unknown` means no change is due and the review settles it. No code was changed. The three local heuristic findings were repeated (about.html credit links and the `r.present.stun` false positive), unchanged.
+- **Review:** started by itself. Submission SUB-8649, state `playtesting` ("Playtesting your game on our test machine") when last read. Not yet entered in the jam (`jam: null`), not published. Only the owner can enter and publish, from the deploy's page.
+- **Allowance after:** 4 of 5 deploys left today, 0 of 2 jam entries used.
+- **Login:** the CLI was signed in only for this deploy, then logged out. The token was revoked and the stored login deleted.
+- **Not done:** the hosted behaviour has not been played yet. See the checklist in `.kiro/specs/opengame-06-challenges/tasks.md` and the owner's notes. Update this section when the preview has been played and the review has finished.
