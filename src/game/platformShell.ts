@@ -5,12 +5,12 @@ import { BACK_EXIT_WINDOW_MS, backAction, detectPlatform, type GamePhase, type P
  * hooks):
  * - Android back button: closes an open overlay, pauses a run, never quits a run, and leaves the
  *   app only on a second press after a visible "press back again" prompt (native shell). In a
- *   browser opened with `?src=dappstore` the same rules run on history navigation; the plain web
+ *   browser opened with `?src=app` the same rules run on history navigation; the plain web
  *   build keeps the browser's own back behaviour.
  * - Backgrounding: pauses the run and suspends audio; audio comes back on the next gesture.
  * - WebGL context loss: pauses, shows a notice, rebuilds the render pipeline on restore, and
  *   offers a reload if the context does not come back.
- * - The platform flag (`web` or `dappstore`) on `<html data-platform>` and `window.__chagyPlatform`.
+ * - The platform flag (`web` or `app`) on `<html data-platform>` and `window.__chagyPlatform`.
  */
 export interface ShellHooks {
   phase(): GamePhase;
@@ -54,7 +54,7 @@ export class PlatformShell {
     this.bindContextLoss();
     // the plain web build keeps the browser's own back behaviour
     if (this.info.native) void this.bindNativeBack();
-    else if (this.info.platform === 'dappstore') this.bindHistoryBack();
+    else if (this.info.platform === 'app') this.bindHistoryBack();
   }
 
   /** One press of back, from either the native button or browser history. */

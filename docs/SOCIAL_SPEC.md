@@ -254,7 +254,7 @@ The Echo Shadow already replays movement. Reuse it as asynchronous multiplayer.
 - **Time-zone fairness:** daily windows follow UTC and events run 24 to 48 hours.
 - **Distribution:** a Telegram mini app, game portals, short video, and an AR effect of the characters.
 - **Safety:** minimal data, clear privacy text, no free-text chat until moderation exists, and a report and block flow.
-- **Economy:** reward contribution (titles, recognition, cosmetics), not spending. Keep any Web3 element optional and cosmetic, and get proper legal advice before anything with financial value.
+- **Economy:** reward contribution (titles, recognition, cosmetics), not spending. Rewards are a soft, in-game-only currency and cosmetics: no real money in or out, and nothing on a chain.
 
 ---
 

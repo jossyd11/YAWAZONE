@@ -14,7 +14,7 @@ def appVersionName = pkg.version as String
 def appVersionCode = (pkg.chagy?.androidVersionCode ?: 0) as Integer
 if (appVersionCode < 1) throw new GradleException('package.json needs "chagy": { "androidVersionCode": <n> } (a whole number, 1 or more)')
 
-// ---- release signing comes only from the environment (docs/DAPP_STORE.md); nothing in the repo ----
+// ---- release signing comes only from the environment (docs/ANDROID.md); nothing in the repo ----
 def signingEnv = ['CHAGY_KEYSTORE', 'CHAGY_KEYSTORE_PASSWORD', 'CHAGY_KEY_ALIAS', 'CHAGY_KEY_PASSWORD']
 def missingSigning = signingEnv.findAll { !System.getenv(it) }
 
@@ -26,7 +26,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode appVersionCode
         versionName appVersionName
-        // phones in the dApp Store (Saga, Seeker) and current Android phones are all 64-bit ARM
+        // current Android phones are all 64-bit ARM
         ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -74,7 +74,7 @@ apply from: 'capacitor.build.gradle'
 tasks.configureEach { t ->
     if (t.name in ['assembleRelease', 'bundleRelease', 'packageRelease']) {
         t.doFirst {
-            if (!missingSigning.isEmpty()) throw new GradleException("Release signing needs these environment variables: ${missingSigning.join(', ')} (see docs/DAPP_STORE.md)")
+            if (!missingSigning.isEmpty()) throw new GradleException("Release signing needs these environment variables: ${missingSigning.join(', ')} (see docs/ANDROID.md)")
         }
     }
 }

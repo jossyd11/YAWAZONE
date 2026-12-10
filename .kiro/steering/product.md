@@ -3,7 +3,7 @@ inclusion: always
 ---
 # Product: Chronicle of CHAGY
 
-A 3D browser action game for Kiroween 2026 (Costume Contest). Top-down arena combat, five waves, boss MARU on wave 5.
+A 3D browser action game for the OpenGame Game Jam #1. Top-down arena combat, five waves, boss MARU on wave 5.
 
 ## Core fantasy
 CHAGY fights and navigates skilfully, and time rewards him. Power-ups are earned by skill (Flow streaks, Phase dodges, brutes, wave clears, boss phases) and each one changes how you play.

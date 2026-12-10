@@ -1,4 +1,4 @@
-# Android APK for the Solana dApp Store
+# Android APK (optional app shell)
 
 The Android app is a [Capacitor](https://capacitorjs.com/docs/android) shell around the same
 `dist` build that runs on the web. It carries the game inside the APK, so it starts offline and
@@ -26,14 +26,11 @@ never depends on a web host. There are no ads and no ad SDK in this build.
 
 ## 1. Create the release keystore (once)
 
-> **Use a new key that is only for the dApp Store.** Solana Mobile does not accept an APK signed
-> with the same key as a Google Play app, so never reuse a Play signing or upload key here, and
-> never use this key for Play later.
-> ([Solana Mobile: Build and Sign an APK](https://docs.solanamobile.com/dapp-store/build-and-sign-an-apk))
+> **Use a new key that is only for this app.** Never reuse a Google Play signing or upload key here.
 
 ```bash
 keytool -genkeypair -v \
-  -keystore ~/keys/chronicle-of-chagy-dappstore.keystore \
+  -keystore ~/keys/chronicle-of-chagy-release.keystore \
   -alias chronicle-of-chagy \
   -keyalg RSA -keysize 4096 -validity 10000
 ```
@@ -45,7 +42,7 @@ keytool -genkeypair -v \
 - **Back it up** (the file and both passwords) somewhere safe and offline. Every update must be
   signed with this same key; if it is lost, the app can never be updated again.
 - Record the certificate fingerprint for your records:
-  `keytool -list -v -keystore ~/keys/chronicle-of-chagy-dappstore.keystore -alias chronicle-of-chagy`
+  `keytool -list -v -keystore ~/keys/chronicle-of-chagy-release.keystore -alias chronicle-of-chagy`
 
 ## 2. Build the signed release APK
 
@@ -60,7 +57,7 @@ stops with the names of any that are missing; it never produces an unsigned or d
 | `CHAGY_KEY_PASSWORD` | key password |
 
 ```bash
-export CHAGY_KEYSTORE=~/keys/chronicle-of-chagy-dappstore.keystore
+export CHAGY_KEYSTORE=~/keys/chronicle-of-chagy-release.keystore
 export CHAGY_KEY_ALIAS=chronicle-of-chagy
 read -rs -p 'Keystore password: ' CHAGY_KEYSTORE_PASSWORD; echo; export CHAGY_KEYSTORE_PASSWORD
 read -rs -p 'Key password: ' CHAGY_KEY_PASSWORD; echo; export CHAGY_KEY_PASSWORD
@@ -149,12 +146,3 @@ The readout at the top of the screen shows the current FPS, frame time and worst
 60 seconds the game also logs the rolling average (`console.info`), which you can read in
 `chrome://inspect` on a computer if the APK was built with `webContentsDebuggingEnabled: true` in
 `capacitor.config.ts`. The web build shows the same readout with `?debug` in the URL.
-
-## Submitting
-
-Follow [Solana Mobile: Submit a new app](https://docs.solanamobile.com/dapp-store/submit-new-app).
-It expects a release APK signed with your release key, with arm64-v8a support; debug builds are
-rejected. The store listing needs the About, Terms of Service and Privacy Policy pages, which ship
-with the game (`about.html`, `terms.html`, `privacy.html` in `dist`, linked from the title screen).
-
-_Content from the Solana Mobile documentation was rephrased for compliance with licensing restrictions._

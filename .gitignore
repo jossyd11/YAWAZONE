@@ -19,3 +19,4 @@ assets_incoming/
 *.jks
 .env*
 !.env.example
+.opengame/

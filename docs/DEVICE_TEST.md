@@ -1,7 +1,7 @@
 # Device test: Android APK
 
-Fill this in on real phones before the dApp Store upload. Test at least the **weakest** phone you
-want to support and one **recent** phone. Install as described in `docs/DAPP_STORE.md` (step 4).
+Fill this in on real phones before shipping the Android app. Test at least the **weakest** phone you
+want to support and one **recent** phone. Install as described in `docs/ANDROID.md` (step 4).
 
 ## Build under test
 
@@ -11,7 +11,7 @@ want to support and one **recent** phone. Install as described in `docs/DAPP_STO
 | Tester | |
 | Git commit (`git rev-parse --short HEAD`) | |
 | versionName / versionCode | |
-| APK | release, signed with: ☐ the dApp Store key ☐ a test key |
+| APK | release, signed with: ☐ the release key ☐ a test key |
 | FPS readout build (`VITE_PERF_HUD=1`) | ☐ yes ☐ no |
 
 ## How to measure

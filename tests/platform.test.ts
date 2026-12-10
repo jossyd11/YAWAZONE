@@ -3,25 +3,25 @@ import fc from 'fast-check';
 import { BACK_EXIT_WINDOW_MS, backAction, detectPlatform, type BackState, type GamePhase } from '../src/core/platform/platform';
 
 describe('platform detection', () => {
-  it('the native shell is always the dApp Store build', () => {
-    expect(detectPlatform({ search: '', native: true })).toEqual({ platform: 'dappstore', native: true, source: 'native' });
-    expect(detectPlatform({ search: '?src=web', native: true }).platform).toBe('dappstore');
+  it('the native shell is always the app build', () => {
+    expect(detectPlatform({ search: '', native: true })).toEqual({ platform: 'app', native: true, source: 'native' });
+    expect(detectPlatform({ search: '?src=web', native: true }).platform).toBe('app');
   });
 
-  it('?src=dappstore marks a browser as the store build, any case, among other params', () => {
-    for (const q of ['?src=dappstore', '?debug&src=DappStore', '?src=%20dappstore%20']) {
-      expect(detectPlatform({ search: q, native: false })).toEqual({ platform: 'dappstore', native: false, source: 'query' });
+  it('?src=app marks a browser as the app build, any case, among other params', () => {
+    for (const q of ['?src=app', '?debug&src=App', '?src=%20app%20']) {
+      expect(detectPlatform({ search: q, native: false })).toEqual({ platform: 'app', native: false, source: 'query' });
     }
   });
 
   it('anything else is the web build', () => {
-    for (const q of ['', '?debug', '?src=', '?src=play', '?srcdappstore', '%%%']) {
+    for (const q of ['', '?debug', '?src=', '?src=play', '?srcapp', '%%%']) {
       expect(detectPlatform({ search: q, native: false })).toEqual({ platform: 'web', native: false, source: 'default' });
     }
   });
 
   it('never throws on arbitrary query strings', () => {
-    fc.assert(fc.property(fc.string(), (q) => ['web', 'dappstore'].includes(detectPlatform({ search: q, native: false }).platform)));
+    fc.assert(fc.property(fc.string(), (q) => ['web', 'app'].includes(detectPlatform({ search: q, native: false }).platform)));
   });
 });
 

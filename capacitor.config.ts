@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
- * The Android app for the Solana dApp Store (docs/DAPP_STORE.md).
+ * The optional Android app shell (docs/ANDROID.md).
  *
  * By default the APK carries the built game (`dist`), so it starts offline and never depends on
  * a web host. To make the app load the live site instead, set CHAGY_LIVE_URL when syncing:
