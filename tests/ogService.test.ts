@@ -23,8 +23,20 @@ function mockSdk(init: Partial<{ connected: boolean; caps: string[]; initImpl: (
   const muteListeners = new Set<(m: boolean) => void>();
   const pauseListeners = new Set<(p: boolean) => void>();
   let avatarReads = 0;
-  const calls = { init: [] as unknown[], ready: 0, track: [] as Array<[string, unknown]>, dispose: 0, signIn: 0, openLink: [] as string[] };
-  const results: { track: R; signIn: R; openLink: R } = { track: { ok: true }, signIn: { ok: true }, openLink: { ok: true } };
+  const calls = { init: [] as unknown[], ready: 0, track: [] as Array<[string, unknown]>, dispose: 0, signIn: 0, openLink: [] as string[], board: [] as Array<[string, string, unknown]>, stats: 0 };
+  const results: { track: R; signIn: R; openLink: R; board: Record<string, unknown>; stats: unknown } = {
+    track: { ok: true },
+    signIn: { ok: true },
+    openLink: { ok: true },
+    board: {
+      submitRun: { ok: true, value: { score: 10, state: 'ok', best: true, preview: false, ignored: [] } },
+      top: { ok: true, value: { entries: [], total: 0, sort: 'score', filter: {}, shape: null } },
+      me: { ok: true, value: null },
+      around: { ok: true, value: { entries: [], total: 0, sort: 'score', filter: {}, shape: null } },
+    },
+    stats: { ok: true, value: { boards: [], preview: false } },
+  };
+  const boardCall = (key: string, name: string, arg: unknown) => { calls.board.push([key, name, arg]); return Promise.resolve(results.board[name]); };
 
   const sdk: SdkLike & { avatar?: unknown } = {
     init: (o) => {
@@ -39,9 +51,16 @@ function mockSdk(init: Partial<{ connected: boolean; caps: string[]; initImpl: (
       get signedIn() { return state.player.signedIn; },
       // the service must never read this: the avatar recipe is not held in this layer
       get avatar() { avatarReads++; return { seed: 1, palette: 'x', look: 'secret' }; },
-      onChange(l) { playerListeners.add(l); l({ ...state.player }); return () => playerListeners.delete(l); },
+      onChange(l: (p: { id: string | null; handle: string | null; signedIn: boolean }) => void) { playerListeners.add(l); l({ ...state.player }); return () => playerListeners.delete(l); },
       requestSignIn: () => { calls.signIn++; return results.signIn; },
-    } as SdkLike['player'],
+      stats: () => { calls.stats++; return Promise.resolve(results.stats); },
+    } as unknown as SdkLike['player'],
+    leaderboard: (key: string) => ({
+      submitRun: (run: unknown) => boardCall(key, 'submitRun', run),
+      top: (o: unknown) => boardCall(key, 'top', o),
+      me: (o: unknown) => boardCall(key, 'me', o),
+      around: (o: unknown) => boardCall(key, 'around', o),
+    }) as never,
     audio: { onHostMute(l) { muteListeners.add(l); l(false); return () => muteListeners.delete(l); } },
     onPause(l) { pauseListeners.add(l); l(false); return () => pauseListeners.delete(l); },
     invite: { code: 'ABCD2345', link: (c) => `https://opengame.io/g/x?join=${c}` },
@@ -380,6 +399,76 @@ describe('events (R11, R12)', () => {
     }));
     expect(cleanEventProps(undefined)).toEqual({});
     expect(cleanEventProps({ mode: 'x'.repeat(500) }).mode).toHaveLength(120);
+  });
+});
+
+describe('boards facade (R3, R5, R8, R14)', () => {
+  const run = { value: 100, stats: { kills: 3 }, tags: { mode: 'standard' } };
+
+  it('sends a run to the named board and returns the receipt', async () => {
+    const m = mockSdk();
+    svc = createOgService(m.sdk);
+    await svc.start();
+    const r = await svc.boards.submitRun('zone_score', run);
+    expect(r).toEqual({ ok: true, value: { score: 10, state: 'ok', best: true, preview: false, ignored: [] } });
+    expect(m.calls.board).toEqual([['zone_score', 'submitRun', run]]);
+  });
+
+  it('passes read queries through for top, me and around, and reads player stats', async () => {
+    const m = mockSdk();
+    svc = createOgService(m.sdk);
+    await svc.start();
+    const q = { sort: 'time', filter: { mode: 'daily' }, limit: 100 };
+    expect((await svc.boards.top('zone_score', q)).ok).toBe(true);
+    expect((await svc.boards.me('zone_score', { filter: { mode: 'daily' } })).ok).toBe(true);
+    expect((await svc.boards.around('zone_score', { sort: 'time' })).ok).toBe(true);
+    expect((await svc.boards.playerStats()).ok).toBe(true);
+    expect(m.calls.board.map((c) => c[1])).toEqual(['top', 'me', 'around']);
+    expect(m.calls.board[0][2]).toEqual(q);
+    expect(m.calls.stats).toBe(1);
+  });
+
+  it('answers unavailable offline without calling the SDK', async () => {
+    const m = mockSdk({ connected: false, caps: [] });
+    svc = createOgService(m.sdk);
+    await svc.start();
+    for (const r of [await svc.boards.submitRun('zone_score', run), await svc.boards.top('zone_score'), await svc.boards.me('zone_score'), await svc.boards.around('zone_score'), await svc.boards.playerStats()]) {
+      expect(r).toMatchObject({ ok: false, error: 'unavailable' });
+    }
+    expect(m.calls.board.length).toBe(0);
+    expect(m.calls.stats).toBe(0);
+  });
+
+  it('answers unavailable when the page offers other features but not leaderboards', async () => {
+    const m = mockSdk({ caps: ['identity'] });
+    svc = createOgService(m.sdk);
+    await svc.start();
+    expect(await svc.boards.top('zone_score')).toMatchObject({ ok: false, error: 'unavailable' });
+    expect(m.calls.board.length).toBe(0);
+  });
+
+  it('turns an SDK refusal into a plain message with no code', async () => {
+    const m = mockSdk();
+    svc = createOgService(m.sdk);
+    await svc.start();
+    m.results.board.submitRun = { ok: false, error: 'invalid_run', reason: 'tags.mode' };
+    const r = await svc.boards.submitRun('zone_score', run);
+    expect(r).toMatchObject({ ok: false, error: 'invalid_run', message: 'Score not saved. Keep playing.' });
+    if (!r.ok) expect(JSON.stringify(r.message)).not.toMatch(/invalid_run|tags\.mode/);
+    m.results.board.top = { ok: false, error: 'rate_limited' };
+    const t = await svc.boards.top('zone_score');
+    expect(t.ok).toBe(false);
+  });
+
+  it('does not throw when the SDK rejects, throws, or answers with nonsense', async () => {
+    const m = mockSdk();
+    svc = createOgService(m.sdk);
+    await svc.start();
+    m.sdk.leaderboard = () => ({ submitRun: () => Promise.reject(new Error('x')), top: () => { throw new Error('sync'); }, me: () => Promise.resolve(undefined as never), around: () => Promise.resolve(null as never) }) as never;
+    expect(await svc.boards.submitRun('zone_score', run)).toMatchObject({ ok: false, error: 'invalid_response' });
+    expect(await svc.boards.top('zone_score')).toMatchObject({ ok: false, error: 'invalid_response' });
+    expect(await svc.boards.me('zone_score')).toMatchObject({ ok: false, error: 'invalid_response' });
+    expect(await svc.boards.around('zone_score')).toMatchObject({ ok: false, error: 'invalid_response' });
   });
 });
 

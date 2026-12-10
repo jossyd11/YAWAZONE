@@ -551,6 +551,8 @@ export class Game {
   phase: Phase = 'title';
   /** Which kind of run is under way, for the run events. */
   private runMode: 'standard' | 'daily' = 'standard';
+  /** Counts runs started this session. Names a run so it is only ever submitted once. */
+  private runSerial = 0;
   private time = 0;
   private clock = 0;
   private last = performance.now();
@@ -855,9 +857,9 @@ export class Game {
   }
 
   /** Set by main.ts. Called when a run begins (the game itself knows nothing about OpenGame). */
-  onRunStart?: (info: { mode: 'standard' | 'daily' }) => void;
+  onRunStart?: (info: { runId: number; mode: 'standard' | 'daily' }) => void;
   /** Set by main.ts. Called once when a run ends, with the plain numbers of that run. */
-  onRunEnd?: (info: { mode: 'standard' | 'daily'; cause: string; score: number; durationMs: number; tier: number }) => void;
+  onRunEnd?: (info: { runId: number; mode: 'standard' | 'daily'; cause: string; score: number; kills: number; flow: number; freed: number; durationMs: number; tier: number; newPersonalBest: boolean }) => void;
 
   /** The host page's mute button. Does not touch the player's saved sound setting. */
   setHostMuted(muted: boolean): void {
@@ -911,7 +913,8 @@ export class Game {
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
     this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
     this.runMode = daily ? 'daily' : 'standard';
-    this.onRunStart?.({ mode: this.runMode });
+    this.runSerial++;
+    this.onRunStart?.({ runId: this.runSerial, mode: this.runMode });
   }
 
   /** Advance the storm, then apply what it did: lightning, thunder, the tornado and its pull. */
@@ -1130,12 +1133,14 @@ export class Game {
     document.body.classList.remove('playing');
     this.setPlayUi(false);
     this.hud.show(false);
+    // judged before `best` is overwritten: did this run beat the best saved on this device?
+    const newPersonalBest = this.stats.score > 0 && this.stats.score > this.best;
     if (this.stats.score > this.best) {
       this.best = this.stats.score;
       STORE.set('best', String(this.best));
     }
     this.social.endRun(e.cause, { runScore: this.stats.score, alliesFreed: this.freedCount, enemiesDefeated: this.stats.kills, contractsCompleted: this.missions.completedCount, region: this.region, simNow: this.time });
-    this.onRunEnd?.({ mode: this.runMode, cause: e.cause, score: this.stats.score, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier });
+    this.onRunEnd?.({ runId: this.runSerial, mode: this.runMode, cause: e.cause, score: this.stats.score, kills: this.stats.kills, flow: this.flow.best, freed: this.freedCount, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier, newPersonalBest });
     const daily = this.social.endText(e.cause);
     const text = daily ?? (e.cause === 'retire' ? LOSE_TEXT.retire : e.win ? (this.freedCount > 0 ? WIN_TEXT_SQUAD : WIN_TEXT) : e.cause === 'robots' || e.cause === 'collapse' ? LOSE_TEXT[e.cause] : LOSE_TEXT.retire);
     const panel = document.querySelector('#end .panel') as HTMLElement;

@@ -135,6 +135,7 @@
           <p class="tag">Time is not a tool. It is a debt.</p>
           <div class="menu">
             <button id="btn-start" class="primary" disabled>LOADING…</button>
+            <button id="btn-boards-title" class="ghost" type="button" hidden>LEADERBOARDS</button>
             <div class="row">
               <button id="btn-quality" class="ghost">GRAPHICS: HIGH</button>
               <button id="btn-sound" class="ghost">SOUND: ON</button>
@@ -175,6 +176,7 @@
             Find the <b>Mend Dome</b> to breathe, and hunt the red signal on the coast.
           </p>
           <div class="best" id="title-best"></div>
+          <div class="level" id="title-level" hidden></div>
         </div>
       </section>
 
@@ -201,6 +203,8 @@
           <h2 id="end-title"></h2>
           <p id="end-text"></p>
           <div class="stats" id="end-stats"></div>
+          <p id="end-save" class="end-save" role="status" aria-live="polite" hidden></p>
+          <button id="btn-boards" class="ghost" type="button" hidden>LEADERBOARDS</button>
           <button id="btn-again" class="primary">AGAIN</button>
         </div>
       </section>
@@ -211,6 +215,25 @@
     </div>
     <script type="module" src="/src/main.ts"></script>
       <!-- About / Terms / Privacy, opened over the game so a paused run is kept (src/ui/DocPages.ts) -->
+    <!-- Leaderboards: opened over the title or results screen (src/ui/LeaderboardUi.ts) -->
+    <div id="boards-overlay" data-overlay role="dialog" aria-modal="true" aria-labelledby="boards-title" hidden>
+      <div class="boards-panel">
+        <h2 id="boards-title">LEADERBOARDS</h2>
+        <div id="boards-switch" class="boards-row" role="group" aria-label="Board"></div>
+        <div id="boards-tabs" class="boards-row" role="group" aria-label="Mode"></div>
+        <div id="boards-status" class="boards-status" role="status" aria-live="polite"></div>
+        <div class="boards-scroll">
+          <table class="boards-table"><thead id="boards-head"></thead><tbody id="boards-body"></tbody></table>
+        </div>
+        <div class="boards-row">
+          <button id="boards-top" class="ghost" type="button" aria-pressed="true">TOP 100</button>
+          <button id="boards-around" class="ghost" type="button" aria-pressed="false">AROUND ME</button>
+          <button id="boards-retry" class="ghost" type="button" hidden>TRY AGAIN</button>
+        </div>
+        <p class="boards-note">Scores are reported by the game and are not verified. Your newest run can take up to 30 seconds to appear.</p>
+        <button id="boards-close" class="primary" type="button">CLOSE</button>
+      </div>
+    </div>
     <div id="doc-overlay" data-overlay role="dialog" aria-modal="true" aria-label="Document" hidden>
       <iframe id="doc-frame" title="Document"></iframe>
       <button id="doc-close" class="primary" type="button">CLOSE</button>

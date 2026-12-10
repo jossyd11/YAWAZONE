@@ -39,3 +39,20 @@ Other verification in this run: `scripts/forbidden-scan.mjs` clean, `vitest` 51 
 | 7 | final, with the debug hook | 43 | 13,384,068 |
 
 Rows 1 to 3 of Run 1 still stand. Row 1 and 2 (the credit links in `about.html`) remain open: nothing in SPEC 2 opens external links, so `og.openLink` is not wired to them yet. They can be addressed in SPEC 7 (credits screen).
+
+## Runs 8 to 15: SPEC 3, 2026-12-10
+
+`opengame check . --build` ran after each of the ten SPEC 3 change sets. Every passing run exited 0 with the same three heuristic findings as before and no new one. The board declarations produced no finding. Two runs failed, both from my own code and both `fault: game`, `certainty: certain`, so I fixed the game as the repair loop says:
+
+| After | Finding | Evidence | Fix | Result |
+|---|---|---|---|---|
+| Board facade tests | `build` failed, exit 1 | `tests/ogService.test.ts(54,16): TS7006 Parameter 'l' implicitly has an 'any' type` | Typed the mock's listener parameter. | Next run exit 0 |
+| Run submitter | `build` failed, exit 1 | `src/platform/runSubmitter.ts(61,26): TS6133 'runId' is declared but its value is never read` | Removed the unused parameter from `attempt`. | Next run exit 0 |
+
+The build command is part of `check --build`, so a type error shows up here as a `build` finding. No `fault: platform` finding, no retry guidance needed.
+
+Board validation was tested on purpose: a copy of the manifest with a 30-character column label was refused by `opengame check` with `manifest_invalid` and the field path. So the check does validate the boards.
+
+Bug found by a property test, fixed: `buildRun` accepted a score of 0.5 (above 0) and then floored it to a 0-point run. It now judges the score after flooring.
+
+Final bundle: 43 files, 13,399,937 bytes.

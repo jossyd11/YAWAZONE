@@ -10,5 +10,62 @@
     "output": "dist"
   },
   "controls": "auto",
-  "players": "auto"
+  "players": "auto",
+  "leaderboards": [
+    {
+      "key": "zone_score",
+      "label": "Top runs",
+      "order": "desc",
+      "scoreLabel": "Score",
+      "format": "integer",
+      "min": 0,
+      "max": 1000000,
+      "keep": "runs",
+      "runsPerPlayer": 20,
+      "columns": [
+        { "key": "kills", "label": "Hostiles down", "format": "integer", "min": 0, "max": 5000 },
+        { "key": "tier", "label": "Tier", "format": "integer", "min": 0, "max": 4 },
+        { "key": "flow", "label": "Best flow", "format": "integer", "min": 0, "max": 1000 },
+        { "key": "freed", "label": "Squirrels freed", "format": "integer", "min": 0, "max": 99 },
+        { "key": "time", "label": "Time", "format": "duration_s", "order": "asc", "min": 0, "max": 7200 }
+      ],
+      "variants": [
+        {
+          "key": "mode",
+          "label": "Mode",
+          "values": [
+            { "key": "standard", "label": "Standard" },
+            { "key": "daily", "label": "Daily" },
+            { "key": "challenge", "label": "Challenge" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "career",
+      "label": "Career",
+      "order": "desc",
+      "scoreLabel": "XP",
+      "format": "integer",
+      "keep": "career",
+      "from": "zone_score",
+      "scoreAgg": "sum",
+      "columns": [
+        { "key": "runs", "label": "Runs", "format": "integer", "agg": "count" },
+        { "key": "kills", "label": "Hostiles down", "format": "integer", "agg": "sum", "of": "kills" },
+        { "key": "best", "label": "Best run", "format": "integer", "agg": "max", "of": "score" }
+      ],
+      "variants": [
+        {
+          "key": "mode",
+          "label": "Mode",
+          "values": [
+            { "key": "standard", "label": "Standard" },
+            { "key": "daily", "label": "Daily" },
+            { "key": "challenge", "label": "Challenge" }
+          ]
+        }
+      ]
+    }
+  ]
 }
