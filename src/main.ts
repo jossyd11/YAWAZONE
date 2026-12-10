@@ -9,7 +9,10 @@ import { FpsMeter } from './ui/FpsMeter';
 import { PlatformShell } from './game/platformShell';
 import { registerServiceWorker } from './game/serviceWorker';
 import { DocPages } from './ui/DocPages';
-import { ogService } from './platform/og';
+import { ogPortraitUrl, ogService, parseAvatar, watchPlayerAvatar } from './platform/og';
+import { OgPortraits } from './ui/OgPortrait';
+import { OgCompanion } from './render/og/OgCompanion';
+import { OgToggle } from './ui/OgToggle';
 import { createRunSubmitter } from './platform/runSubmitter';
 import { RunSaveStatus } from './ui/RunSaveStatus';
 import { LeaderboardUi } from './ui/LeaderboardUi';
@@ -83,7 +86,8 @@ async function boot(): Promise<void> {
     ogService.onHostPause((paused) => { if (paused) game.pauseForHost(); });
     // run events go through the SDK only (no other reporting service); failures are ignored
     // Leaderboards: the buttons exist only while the page offers them (never offline)
-    const boardsUi = new LeaderboardUi(ogService);
+    const portraits = new OgPortraits(ogPortraitUrl);
+    const boardsUi = new LeaderboardUi(ogService, () => portraits.url(64));
     const boardButtons = ['btn-boards-title', 'btn-boards'].map((id) => document.getElementById(id)).filter((b): b is HTMLElement => !!b);
     const syncBoardButtons = (): void => { for (const b of boardButtons) b.hidden = !ogService.has('leaderboards'); };
     for (const b of boardButtons) b.addEventListener('click', () => boardsUi.open(b));
@@ -93,6 +97,17 @@ async function boot(): Promise<void> {
     // a guest can sign in mid-game and the id can change: read the level again
     ogService.onPlayerChange(refreshLevel);
     void ogService.start().then(() => { syncBoardButtons(); refreshLevel(); });
+    // the player's OG as a companion that follows CHAGY. The model code loads only when an OG arrives.
+    const companion = new OgCompanion();
+    game.sceneRoot.add(companion.root);
+    game.onFrame = (f) => companion.update(f);
+    const ogToggle = new OgToggle((on) => companion.setEnabled(on));
+    companion.setEnabled(ogToggle.enabled);
+    watchPlayerAvatar((avatar) => {
+      ogToggle.setAvailable(avatar !== null);
+      portraits.set(avatar);
+      void companion.setAvatar(avatar);
+    });
     const saveStatus = new RunSaveStatus();
     const submitter = createRunSubmitter(ogService);
     game.onRunStart = ({ mode }) => {
@@ -116,7 +131,14 @@ async function boot(): Promise<void> {
     registerServiceWorker(shell.info);
     const debug = new URLSearchParams(location.search).has('debug');
     if (debug) {
-      (window as unknown as { __chagy: unknown }).__chagy = { ...game.debugApi(), og: ogService };
+      (window as unknown as { __chagy: unknown }).__chagy = {
+        ...game.debugApi(),
+        og: ogService,
+        companion,
+        // check hook: draw any recipe as the companion (kept in memory, never saved)
+        showOgRecipe: (look: string, character?: string) => companion.setAvatar(parseAvatar({ look, character })),
+        parseOgRecipe: (look: string, character?: string) => parseAvatar({ look, character }),
+      };
     }
     // the FPS and frame-time readout for device testing: ?debug, or a build with VITE_PERF_HUD=1
     if (debug || import.meta.env.VITE_PERF_HUD === '1') {

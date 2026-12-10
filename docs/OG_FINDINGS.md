@@ -56,3 +56,11 @@ Board validation was tested on purpose: a copy of the manifest with a 30-charact
 Bug found by a property test, fixed: `buildRun` accepted a score of 0.5 (above 0) and then floored it to a 0-point run. It now judges the score after flooring.
 
 Final bundle: 43 files, 13,399,937 bytes.
+
+## Runs 16 to 24: SPEC 4, 2026-12-10
+
+`opengame check . --build` ran after each SPEC 4 change set. Every run exited 0 with the same three heuristic findings and nothing new, including after the lazy OG model chunk and the copied SDK example code entered the build. The `ice-server` evidence moves with the chunk hash and still points at `r.present.stun`. No `fault: platform` finding.
+
+Final bundle: 44 files, 13,567,662 bytes.
+
+Own findings fixed along the way (not platform findings): the isolation test caught a type-only SDK import in `ogModel.d.ts` (now routed through `og.ts`); the forbidden scan flagged a shirt-style id in the OG spec data (a garment name, not a payment provider), and that single file is now exempt from the payments rule only, with the reason in `scripts/forbidden-scan.mjs` (a payment word anywhere else in the folder still fails; tested).

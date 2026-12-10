@@ -40,7 +40,11 @@ export class LeaderboardUi {
   private ticket = 0;
   private opener: HTMLElement | null = null;
 
-  constructor(private readonly og: Pick<OgService, 'boards' | 'has'>) {
+  /**
+   * @param portrait the address of the player's own head portrait (64 px), or null. It is drawn on the player's own
+   * row only: other players' looks are not sent to the game.
+   */
+  constructor(private readonly og: Pick<OgService, 'boards' | 'has'>, private readonly portrait: () => string | null = () => null) {
     if (!this.overlay) return;
     this.closeBtn?.addEventListener('click', () => this.close());
     this.retryBtn?.addEventListener('click', () => void this.refresh());
@@ -214,7 +218,20 @@ export class LeaderboardUi {
       rank.textContent = String(r.rank);
       const name = document.createElement('td');
       name.className = 'name';
-      name.textContent = r.name;
+      const portraitUrl = r.mine ? this.portrait() : null;
+      if (portraitUrl) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.width = 64;
+        img.height = 64;
+        img.hidden = true; // shown once it has loaded
+        img.addEventListener('load', () => { img.hidden = false; });
+        img.addEventListener('error', () => img.remove());
+        img.crossOrigin = 'anonymous';
+        img.src = portraitUrl;
+        name.append(img);
+      }
+      name.append(document.createTextNode(r.name));
       row.append(rank, name);
       for (const c of r.cells) {
         const td = document.createElement('td');

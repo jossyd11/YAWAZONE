@@ -22,3 +22,9 @@ Game logic, procedural environment and character elements, effects, and audio ar
 - Record the source, permitted use and licence for each external model, texture, font, sound or code dependency.
 - Do not redistribute an asset until its source and rights are clear.
 - Check the applicable licence before integrating external code or assets.
+
+## Code copied from the OpenGame SDK
+
+| Item | Source | Licence | Use |
+|---|---|---|---|
+| `src/render/og/ogModel.js`, `src/render/og/ogSpec.js` | `@opengamehq/sdk` 0.5.1, `examples/avatar-threejs` | Apache-2.0 | Draws the player's OG (the OpenGame character) as a 3D companion. Copied as the OpenGame guide "Draw the player's OG" invites. Changes are marked `YAWAZONE:` in `ogModel.js`. The OG's design belongs to OpenGame and each player's OG is theirs. |

@@ -861,6 +861,17 @@ export class Game {
   /** Set by main.ts. Called once when a run ends, with the plain numbers of that run. */
   onRunEnd?: (info: { runId: number; mode: 'standard' | 'daily'; cause: string; score: number; kills: number; flow: number; freed: number; durationMs: number; tier: number; newPersonalBest: boolean }) => void;
 
+  /**
+   * Set by main.ts. Called once per rendered frame, just before the ground lift, so visual-only add-ons (the OG
+   * companion) can follow the player. It gets plain numbers and nothing it does can affect the game.
+   */
+  onFrame?: (f: { dt: number; active: boolean; x: number; z: number; aim: number; vx: number; vz: number }) => void;
+
+  /** The scene, for add-ons that only look at the game. Objects added here are lifted onto the terrain. */
+  get sceneRoot(): THREE.Scene {
+    return this.gr.scene;
+  }
+
   /** The host page's mute button. Does not touch the player's saved sound setting. */
   setHostMuted(muted: boolean): void {
     this.audio.setHostMuted(muted);
@@ -1216,6 +1227,11 @@ export class Game {
     }
     this.visuals(raw);
     this.updateDebugSquirrels(raw);
+    this.onFrame?.({
+      dt: this.phase === 'playing' ? raw : 0,
+      active: (this.phase === 'playing' || this.phase === 'paused') && !this.p.dead && !this.driving,
+      x: this.p.x, z: this.p.z, aim: this.p.aim, vx: this.p.vx + this.p.kx, vz: this.p.vz + this.p.kz,
+    });
     this.liftToGround();
     // the end screen holds its last frame while a share card encodes (Social S1)
     if (!this.social.holdRender) {

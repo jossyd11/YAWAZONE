@@ -175,3 +175,13 @@ The jam rules require licences that permit browser distribution and a credit lis
 | `fullscreenchange` and DPR change on resize not handled | 8 |
 | Initial JS about 378 kB gzip against a 250 kB project budget | 8 |
 | `index.html` social-card URLs point at the old Netlify site | 10 |
+
+## The player's OG (SPEC 4)
+
+- **Source:** `og.ts` wraps the SDK's `watchAvatar` and `portraitUrl` (`watchPlayerAvatar`, `ogPortraitUrl`). Nothing else reads the avatar (a test checks it). The avatar is held in memory only.
+- **Portrait (2D):** `src/ui/OgPortrait.ts` fills `#og-hud` (HUD, next to the vitals) and `#og-end` (results screen, top left of the panel), and the player's own row on the Leaderboards screen. Pixel art at 64 px, shown at 64 px. The image comes from `https://opengame.io`. If it fails to load it is hidden. SDK 0.5.1 asks for `v=1`; the API redirects that to `v=2`.
+- **Companion (3D):** `src/render/og/OgCompanion.ts` follows CHAGY. It is visual only (no collision, damage or score effect) and is added to the scene as a plain child, so the game's `liftToGround` puts it on the terrain. `Game.onFrame` is the only hook into `Game.ts`. Follow and gait maths are pure (`src/core/og/companionFollow.ts`): a spring to a spot 1.7 m behind and 0.9 m left of CHAGY's walking direction, speed and turn rate capped, a snap beside him if it falls 18 m behind, a stride of 3 m per cycle.
+- **Model:** `src/render/og/ogModel.js` and `ogSpec.js` are copied from the SDK example (Apache-2.0, as the OG guide invites), with marked changes only: shoes hang under the legs, limb groups are exposed, meshes cast shadows. Loaded by dynamic `import()` the first time an OG arrives (46.9 kB gzip lazy chunk). Lit by the scene's own lights, so its colours shift with the time of day (a white head reads teal at dusk). A cyan ring is the team marker.
+- **Not a skin:** CHAGY's body is a bone-driven GLB with riding poses, weapon-hand mounting and Echo clones. Replacing it with the OG is a separate, larger piece of work and is not done.
+- **Choice:** "YOUR OG: ON/OFF" on the title and pause menus, saved as `chagy.og` = `1` or `0`. That is the only OG-related thing stored. Guests, previews and older runtimes get no companion, no portrait and no buttons.
+- **Check hooks (`?debug` only):** `__chagy.companion`, `showOgRecipe(look, character)`, `parseOgRecipe(look, character)`.
