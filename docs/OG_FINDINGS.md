@@ -25,3 +25,17 @@ Command: `opengame check . --build --json`. Result: exit 0, `ok: true`, 43 files
 The same three findings returned with the same evidence and the same classification (`inconclusive`, `heuristic`, `fault: game`). Rows 1 to 3 above stand. No new finding, no `fault: platform`, no code changed in response.
 
 Other verification in this run: `scripts/forbidden-scan.mjs` clean, `vitest` 51 files and 481 tests pass, `npm run build` succeeds.
+
+## Runs 3 to 7: SPEC 2, after each change set, 2026-12-10
+
+`opengame check . --build` ran after each of tasks 1 to 5 (messages, service, singleton, audio host mute, wiring). Every run exited 0 with `ok: true` and returned only the three findings above, unchanged in check, state, certainty, fault and evidence (the `ice-server` evidence moves with the chunk hash, `index-DBvAS-Dd.js` to `index-IWzsRiOC.js`, and still points at `r.present.stun`). No new finding appeared after the SDK entered the bundle. No `fault: platform` finding, so no retry guidance was needed.
+
+| Run | After | Files | Bytes |
+|---|---|---|---|
+| 3 | task 1 and 2 (new files, not yet imported) | 43 | 13,324,655 |
+| 4 | task 3 (singleton, not yet imported) | 43 | 13,324,655 |
+| 5 | task 4 (audio host mute) | 43 | 13,324,829 |
+| 6 | task 5 (wiring, SDK in the bundle) | 43 | 13,384,057 |
+| 7 | final, with the debug hook | 43 | 13,384,068 |
+
+Rows 1 to 3 of Run 1 still stand. Row 1 and 2 (the credit links in `about.html`) remain open: nothing in SPEC 2 opens external links, so `og.openLink` is not wired to them yet. They can be addressed in SPEC 7 (credits screen).

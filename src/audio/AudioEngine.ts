@@ -1,5 +1,6 @@
 import type { WeaponId } from '../core/weapons';
 import { ECHO_DELAY } from '../core/echoEvents';
+import { masterTarget } from '../core/audio/masterGain';
 import { WaterAudio } from './waterAudio';
 
 type Ctx = AudioContext;
@@ -27,6 +28,8 @@ export class AudioEngine {
   private stage = 0;
   private lowHp = false;
   muted = false;
+  /** The OpenGame page has muted the game. Separate from `muted` so the player's saved choice is untouched. */
+  hostMuted = false;
   /** 0..1: how open the ground is around the player. Gunfire echoes across the savanna. */
   openness = 0.5;
   private engineOsc: OscillatorNode[] = [];
@@ -58,7 +61,7 @@ export class AudioEngine {
     this.ctx = ctx;
 
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.7;
+    this.master.gain.value = masterTarget(this.muted, this.hostMuted);
     const comp = ctx.createDynamicsCompressor();
     // inside a time rift the whole mix goes underwater
     this.riftFilter = ctx.createBiquadFilter();
@@ -102,7 +105,17 @@ export class AudioEngine {
 
   setMuted(m: boolean): void {
     this.muted = m;
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    this.applyMaster();
+  }
+
+  /** The OpenGame page's own mute button. Never saved; the player's setting comes back when it clears. */
+  setHostMuted(m: boolean): void {
+    this.hostMuted = m;
+    this.applyMaster();
+  }
+
+  private applyMaster(): void {
+    if (this.ctx) this.master.gain.setTargetAtTime(masterTarget(this.muted, this.hostMuted), this.ctx.currentTime, 0.05);
   }
 
   private startDrone(): void {
