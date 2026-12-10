@@ -227,3 +227,9 @@ The jam rules require licences that permit browser distribution and a credit lis
 - Shop (`core/meta/shop.ts`): dash trail and crosshair colours (cosmetic only) and a starting upgrade. The starting upgrade applies to normal runs only, never to a Daily or a challenge. Level gate: the better of the OpenGame level (when known) and a local rank (1 + coins earned / 400), so the shop works offline.
 - No real money, no chain, nothing leaves the device. The OG recipe is still never saved.
 - Browser check: `.og-cli/verify-slice-c.cjs`.
+
+## Feel and accessibility (SPEC 7, slice D)
+- Motion policy (`src/core/feel/motion.ts`): the shake setting and the system's reduced-motion request give one answer used everywhere. Shake off: no screen shake, no camera kick (field of view, roll), no HUD jitter. System reduced motion: the same even if shake is set on, plus `body.calm` (decorative UI animation off, the loading spinner stays) and a hit-stop 0.4x as long. Hit-stop is never removed.
+- Hostile fire is an octahedron (diamond) and friendly fire is the streak, so the two differ by shape and not only colour. A shot reflected by the Aegis shield becomes a streak. The crosshair is solid, dashed (blocked) or dotted (empty).
+- Text floor: `--fs-min` (11px). Every font size below 11px in `style.css` and `social.css` is `max(var(--fs-min), Npx)`. Run missions have a short wording on touch screens and sit in the left column there, clear of the thumb buttons.
+- Browser checks: `.og-cli/verify-slice-d.cjs` (policy, shapes, text floor, clipping, overflow at 1024x640, 800x500 and 844x390 touch) and `.og-cli/audit-text.cjs`.

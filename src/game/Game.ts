@@ -79,7 +79,8 @@ import { SocialFeature } from './social/SocialFeature';
 import { SocialUi } from './social/SocialUi';
 import { scaledCount, type DailyChallenge, type EndCause, type RunSetup } from '../core/social';
 import type { RunMode } from '../core/leaderboard/boards';
-import { shakeEnabled, type Profile } from '../core/profile/profile';
+import type { Profile } from '../core/profile/profile';
+import { motionPolicy, type MotionPolicy } from '../core/feel/motion';
 import { NO_EFFECTS, effectsOf, offerFor, pick as pickUpgrade, upgradeById, type UpgradeEffects, type UpgradeId } from '../core/run/upgrades';
 import { MISSION_BONUS, newBoard, progressOf, update as updateBoard, type MissionBoard, type RunSnapshot } from '../core/run/runMissions';
 import { UpgradeUi } from '../ui/UpgradeUi';
@@ -652,12 +653,21 @@ export class Game {
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** The player's screen-shake choice: null follows the operating system's reduced-motion setting. */
   private shakeSetting: boolean | null = null;
+  /** What motion and impact effects are on, from the shake setting and the system's reduced-motion request. */
+  private motion: MotionPolicy = motionPolicy({ shake: null, osReduced: this.reducedMotion });
+  private refreshMotion(): void {
+    this.motion = motionPolicy({ shake: this.shakeSetting, osReduced: this.reducedMotion });
+    document.body.classList.toggle('calm', this.motion.calmUi);
+    this.hud.setJitterAllowed(this.motion.hudJitter);
+  }
   private fpsT = 0;
   private fpsN = 0;
   private fpsChecks = 0;
   private readonly shardGeo = new THREE.OctahedronGeometry(0.32, 0);
   private readonly healGeo = new THREE.IcosahedronGeometry(0.3, 0);
   private readonly bulletGeo = new THREE.BoxGeometry(0.14, 0.14, 0.8);
+  /** Hostile fire is a diamond and friendly fire is a streak, so they differ by shape and not only by colour. */
+  private readonly hostileBulletGeo = new THREE.OctahedronGeometry(0.34, 0);
   private readonly bulletMats = new Map<string, THREE.MeshBasicMaterial>();
 
   private constructor(canvas: HTMLCanvasElement, gltf: GLTF, private readonly squirrelGltf: AllyAsset, private readonly pakoAsset: AllyAsset) {
@@ -698,7 +708,8 @@ export class Game {
     this.refreshToggleLabels();
 
     this.stage.water.setReducedMotion(this.reducedMotion);
-    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => { this.reducedMotion = e.matches; this.stage.water.setReducedMotion(e.matches); });
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => { this.reducedMotion = e.matches; this.stage.water.setReducedMotion(e.matches); this.refreshMotion(); });
+    this.refreshMotion();
     window.addEventListener('resize', () => this.onResize());
     window.addEventListener('chagy:resize', () => this.fx.setCameraScale(window.innerHeight * this.gr.renderer.getPixelRatio(), this.gr.camera.fov));
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.phase === 'playing') this.pause(); });
@@ -922,6 +933,7 @@ export class Game {
     this.input.setBindings(p.keys);
     this.audio.setLevels(p.volume);
     this.shakeSetting = p.shake;
+    this.refreshMotion();
   }
 
   /** A friend's invite code: the title's start button plays that challenge. Pass null to clear it. */
@@ -1347,7 +1359,7 @@ export class Game {
     if (this.phase === 'playing') {
       let scale = 1;
       if (this.slowT > 0) { this.slowT -= raw; scale = this.ending ? 0.3 : lerp(0.25, 1, clamp(1 - this.slowT / 1.0, 0, 1)); }
-      if (this.hitstop > 0) { this.hitstop -= raw; scale *= 0.08; }
+      if (this.hitstop > 0) { this.hitstop -= raw / this.motion.hitstopScale; scale *= 0.08; }
       if (this.finisherT > 0) { this.finisherT -= raw; scale *= 0.3; }
       this.moments.reducedMotion = this.reducedMotion;
       this.moments.update(raw);
@@ -2228,13 +2240,14 @@ export class Game {
     return m;
   }
 
-  private acquireBullet(color: number, echo: boolean, scale: number): THREE.Mesh {
+  private acquireBullet(color: number, echo: boolean, scale: number, hostile = false): THREE.Mesh {
     let m = this.bulletPool.pop();
     if (!m) {
-      m = new THREE.Mesh(this.bulletGeo, this.bulletMat(color, echo));
+      m = new THREE.Mesh(hostile ? this.hostileBulletGeo : this.bulletGeo, this.bulletMat(color, echo));
       m.userData.noGround = true; // bullets carry their own world height
       this.gr.scene.add(m);
     }
+    m.geometry = hostile ? this.hostileBulletGeo : this.bulletGeo;
     m.material = this.bulletMat(color, echo);
     m.scale.setScalar(scale);
     m.visible = true;
@@ -2451,6 +2464,7 @@ export class Game {
           b.r = 0.3;
           b.hit.clear();
           b.mesh.material = this.bulletMat(0x4da3ff, false);
+          b.mesh.geometry = this.bulletGeo; // thrown back, it is friendly fire now: the streak shape
           b.mesh.rotation.y = Math.atan2(b.vx, b.vz);
           this.shield = Math.max(0, this.shield - 3);
           this.shieldFx.flare();
@@ -2602,7 +2616,7 @@ export class Game {
       // a wall or a tree between them is cover too: hold fire rather than shoot the prop
       const wall = this.grid.rayHit3d(x, oy, z, (tgt.x - x) / d, (tgt.z - z) / d, slope, d - 0.8);
       if (wall !== null) return;
-      const mesh = this.acquireBullet(color, false, 0.9);
+      const mesh = this.acquireBullet(color, false, 0.9, true);
       mesh.position.set(x, oy, z);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.set(-Math.atan(slope), dir, 0);
@@ -4676,9 +4690,9 @@ export class Game {
     return st ? screenToWorld(st.x, st.z, this.cam.yaw) : null;
   }
 
-  /** A short camera kick (field of view and roll). Skipped entirely under reduced motion. */
+  /** A short camera kick (field of view and roll). Skipped when shake is off and under reduced motion. */
   private kickCamera(fov: number, roll: number): void {
-    if (!this.reducedMotion) this.cam.impulse(fov, roll);
+    if (this.motion.cameraKick) this.cam.impulse(fov, roll);
   }
 
   private static readonly SIDE_NAMES: Record<CameraSide, string> = { left: 'LEFT SHOULDER', center: 'CENTER', right: 'RIGHT SHOULDER' };
@@ -5186,7 +5200,7 @@ export class Game {
     const lb = this.moments.letterbox();
     if (this.letterboxEl) this.letterboxEl.style.setProperty('--lb', lb.toFixed(3));
     document.body.classList.toggle('diving', mo?.kind === 'dive' && !this.reducedMotion);
-    const shake = !shakeEnabled({ shake: this.shakeSetting }, this.reducedMotion) ? 0 : this.shakeAmt * 0.45 + (stage >= 3 ? 0.04 : 0);
+    const shake = !this.motion.shake ? 0 : this.shakeAmt * 0.45 + (stage >= 3 ? 0.04 : 0);
     const orbit = orbitOffset(title ? 0 : this.cam.yaw + ask.orbit, CAMERA_BASE.oz * this.camZoom * lerp(1, 0.85, this.cine));
     let ox = orbit.x;
     let oz = orbit.z;
