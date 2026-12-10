@@ -18,6 +18,12 @@ class Particles {
   private cursor = 0;
   private readonly material: THREE.ShaderMaterial;
   density = 1;
+  /** How many of the `POOL` slots new particles may use (the quality tier's cap). The oldest is overwritten first. */
+  private cap = POOL;
+  setCap(n: number): void {
+    this.cap = Math.max(1, Math.min(POOL, Math.floor(n)));
+    if (this.cursor >= this.cap) this.cursor = 0;
+  }
 
   constructor() {
     const geo = new THREE.BufferGeometry();
@@ -66,7 +72,7 @@ class Particles {
 
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: THREE.Color, size: number, life: number, grav: number): void {
     const i = this.cursor;
-    this.cursor = (this.cursor + 1) % POOL;
+    this.cursor = (this.cursor + 1) % this.cap;
     const p = i * 3;
     this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z;
     this.vel[p] = vx; this.vel[p + 1] = vy; this.vel[p + 2] = vz;
@@ -178,6 +184,11 @@ export class Fx {
 
   setDensity(d: number): void {
     this.particles.density = d;
+  }
+
+  /** The most particles that may be alive at once (a tier cap, at most the pool size). */
+  setParticleCap(n: number): void {
+    this.particles.setCap(n);
   }
 
   burst(x: number, y: number, z: number, color: number, count: number, speed: number, life: number, size = 0.22, gravity = 6, upBias = 0.6): void {

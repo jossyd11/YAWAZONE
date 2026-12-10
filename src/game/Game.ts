@@ -18,7 +18,7 @@ import { SkyEnv } from '../render/light/skyEnv';
 import { GRADES, type Grade } from '../core/grade';
 import { ICE_TRACTION, MAX_SPEED, crash, newVehicle, stepVehicle, type VehicleState } from '../core/vehicle';
 import { newPed, stepPed, type Alert, type Ped } from '../core/crowd';
-import { TIER_KILLS, ThreatDirector, campSize, composeGroup, maxAlive, tierFor } from '../core/threat';
+import { TIER_KILLS, ThreatDirector, campSize, composeGroup, enemyRoom, maxAlive, tierFor } from '../core/threat';
 import { MissionDirector, missionLine } from '../core/missions';
 import { Weather } from '../core/weather';
 import { GameRenderer } from '../render/GameRenderer';
@@ -26,7 +26,7 @@ import { Landmarks } from '../render/landmarks';
 import { StormFx } from '../render/stormFx';
 import { SPEED_OF_SOUND, StormController, tornadoPull, uproots, type StormState } from '../core/storm';
 import { preloadEnemyGlbs, setEnemyLod } from '../render/enemyGlb';
-import { GRASS_BASE_COUNT, QUALITY_TIERS, nextLowerQuality, nextQualityInCycle, type Quality } from '../render/qualityConfig';
+import { GRASS_BASE_COUNT, QUALITY_TIERS, type Quality } from '../render/qualityConfig';
 import { Stage, type Env } from '../render/stage';
 import { Buggy, Hoverbike, type RidableMesh } from '../render/buggy';
 import { CrabVehicle } from '../render/crabVehicle';
@@ -39,7 +39,7 @@ import { Minimap } from '../ui/Minimap';
 import { Fx } from '../render/fx';
 import { Character, RIDE_STRIKE_TIME, loadChagy } from '../render/chagy';
 import { SquirrelActor, loadSquirrel } from '../render/SquirrelActor';
-import { loadAllyAsset, loadAllyAssetWithin, type AllyAsset } from '../render/loadAlly';
+import { loadAllyAsset, placeholderAlly, type AllyAsset } from '../render/loadAlly';
 import { PakoActor, STASIS_DOME_RADIUS, createPako } from '../render/ally/PakoActor';
 import { PakoRide } from './allies/PakoRide';
 import { StasisBubble } from '../core/rift/stasisBubble';
@@ -54,7 +54,8 @@ import { getTerrain, groundY, lineOfSight, moveOnTerrain, rayTerrain, standable,
 import { CAMERA, CameraRig, combatEngage, orbitOffset, screenToWorld, type CameraSide } from '../core/camera/cameraRig';
 import { CAMERA_COLLISION, CameraBoom, clearDistance, type CameraWorld } from '../core/camera/cameraCollision';
 import { SCENIC, ScenicFraming } from '../core/camera/scenicFraming';
-import { DATA_SAVER, dataSaverOn, startTier } from '../core/platform/qualityDefaults';
+import { DATA_SAVER, dataSaverOn } from '../core/platform/qualityDefaults';
+import { FrameWatch, lowerTo, nextPref, parsePref, tierAfterLoss, tierForPref, type QualityPref } from '../core/perf/qualityMode';
 import { readDeviceHints } from './deviceHints';
 import type { CompanionState } from '../core/companion/companion';
 import { SquadManager, type RosterMember } from '../core/squad/squadManager';
@@ -85,6 +86,7 @@ import { NO_EFFECTS, effectsOf, offerFor, pick as pickUpgrade, upgradeById, type
 import { MISSION_BONUS, newBoard, progressOf, update as updateBoard, type MissionBoard, type RunSnapshot } from '../core/run/runMissions';
 import { UpgradeUi } from '../ui/UpgradeUi';
 import { RunMissionsUi } from '../ui/RunMissionsUi';
+import { disposeTree } from '../render/disposeTree';
 import { FALLS_AUDIO, fallsMix, waterAt, waterLayout, type FallsMix, type Listener, type WaterLayout } from '../core/water';
 import { distanceToFootprint, FOOTPRINTS } from '../core/vehicles/footprint';
 import { SHOT, burnAlong, easeAim, shotSlope as solveSlope, traceShot, type ShotTrace, type ShotWorld } from '../core/combat/aimSolve';
@@ -106,8 +108,6 @@ import {
 } from './constants';
 
 const PIZZAS_PER_RUN = 6;
-/** How much longer than CHAGY the loading screen waits for the ally models before using their placeholders (ms). */
-const ALLY_WAIT_MS = 15_000;
 /** Longest it waits for the enemy meshes; they keep loading in the background after this (ms). */
 const ENEMY_WAIT_MS = 8_000;
 /** How far CHAGY's seated pelvis hangs below his root, so the root height that puts him on the cushion is seat - this. */
@@ -302,29 +302,20 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 
 export class Game {
   /**
-   * Loads what the title screen needs, then builds the world. Only CHAGY's model is required:
-   * allies fall back to their procedural placeholder if they are still downloading
-   * `ALLY_WAIT_MS` after CHAGY has arrived, and the enemy meshes keep loading in the background after `ENEMY_WAIT_MS`
-   * (spawns use the procedural stand-in until they arrive), so a slow connection cannot hold
-   * the loading screen forever. `onStage` reports when the downloads are done and the
-   * (synchronous) world build is about to start.
+   * Loads what the title screen needs, then builds the world. Only CHAGY's model is required. The ally models (the
+   * squirrel and PAKO, 2.2 MB together) are fetched after the title is playable (`startBackgroundLoads`), with a
+   * procedural stand-in until they arrive; the enemy meshes are awaited for up to `ENEMY_WAIT_MS` and keep loading
+   * after that (spawns use the stand-in meanwhile), so a slow connection cannot hold the loading screen forever.
+   * `onStage` reports when the downloads are done and the (synchronous) world build is about to start.
    */
   static async create(canvas: HTMLCanvasElement, onStage?: (stage: 'building') => Promise<void> | void): Promise<Game> {
     // load the GLB enemies for the tier this device will most likely pick, so the first spawn is already textured
     const hints = readDeviceHints();
-    const stored = startTier(STORE.get('quality', ''), hints, dataSaverOn(STORE.get('datasaver', ''), hints));
+    const stored = tierForPref(parsePref(STORE.get('quality', '')), hints, dataSaverOn(STORE.get('datasaver', ''), hints));
     const enemies = Promise.race([preloadEnemyGlbs(QUALITY_TIERS[stored].modelLod), new Promise<void>((r) => setTimeout(r, ENEMY_WAIT_MS))]);
-    // the allies (2 MB together) download alongside CHAGY (3.8 MB, required). A fixed timer would
-    // give up on them on a slow connection while CHAGY is still arriving and leave the
-    // placeholders in for the whole session, so their clock starts once CHAGY is in
-    const chagy = loadChagy();
-    const ally = (id: 'squirrel' | 'pako') => {
-      void loadAllyAsset(id); // start now (cached), only the waiting is deferred
-      return chagy.then(() => loadAllyAssetWithin(id, ALLY_WAIT_MS));
-    };
-    const [gltf, squirrelGltf, pakoAsset] = await Promise.all([chagy, ally('squirrel'), ally('pako'), enemies]);
+    const [gltf] = await Promise.all([loadChagy(), enemies]);
     await onStage?.('building');
-    return new Game(canvas, gltf, squirrelGltf, pakoAsset);
+    return new Game(canvas, gltf, placeholderAlly('squirrel'), placeholderAlly('pako'));
   }
 
   // ---- systems ----
@@ -660,9 +651,12 @@ export class Game {
     document.body.classList.toggle('calm', this.motion.calmUi);
     this.hud.setJitterAllowed(this.motion.hudJitter);
   }
-  private fpsT = 0;
-  private fpsN = 0;
-  private fpsChecks = 0;
+  /** Auto, or the tier the player chose. Auto may step the tier down during play; a chosen tier is never changed. */
+  private qualityPref: QualityPref = parsePref(STORE.get('quality', ''));
+  private readonly frameWatch = new FrameWatch();
+  private lowerings = 0;
+  /** Most shots alive at once (the tier's cap). */
+  private bulletCap = 240;
   private readonly shardGeo = new THREE.OctahedronGeometry(0.32, 0);
   private readonly healGeo = new THREE.IcosahedronGeometry(0.3, 0);
   private readonly bulletGeo = new THREE.BoxGeometry(0.14, 0.14, 0.8);
@@ -670,7 +664,7 @@ export class Game {
   private readonly hostileBulletGeo = new THREE.OctahedronGeometry(0.34, 0);
   private readonly bulletMats = new Map<string, THREE.MeshBasicMaterial>();
 
-  private constructor(canvas: HTMLCanvasElement, gltf: GLTF, private readonly squirrelGltf: AllyAsset, private readonly pakoAsset: AllyAsset) {
+  private constructor(canvas: HTMLCanvasElement, gltf: GLTF, private squirrelGltf: AllyAsset, private pakoAsset: AllyAsset) {
     this.gr = new GameRenderer(canvas);
     this.stage = new Stage(this.gr.scene, this.layout);
     this.skyEnv = new SkyEnv(this.gr.renderer, this.gr.scene);
@@ -703,19 +697,24 @@ export class Game {
     // (core/platform/qualityDefaults.ts)
     const hints = readDeviceHints();
     this.dataSaver = dataSaverOn(STORE.get('datasaver', ''), hints);
-    this.applyQuality(startTier(STORE.get('quality', ''), hints, this.dataSaver));
+    this.applyQuality(tierForPref(this.qualityPref, hints, this.dataSaver));
     this.audio.muted = STORE.get('muted', '0') === '1';
     this.refreshToggleLabels();
 
     this.stage.water.setReducedMotion(this.reducedMotion);
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => { this.reducedMotion = e.matches; this.stage.water.setReducedMotion(e.matches); this.refreshMotion(); });
     this.refreshMotion();
-    window.addEventListener('resize', () => this.onResize());
+    window.addEventListener('resize', () => this.scheduleResize());
+    document.addEventListener('fullscreenchange', () => this.scheduleResize());
+    document.addEventListener('webkitfullscreenchange', () => this.scheduleResize());
+    this.watchPixelRatio();
+    canvas.addEventListener('webglcontextlost', (e) => this.onContextLost(e));
+    canvas.addEventListener('webglcontextrestored', () => this.onContextRestored());
     window.addEventListener('chagy:resize', () => this.fx.setCameraScale(window.innerHeight * this.gr.renderer.getPixelRatio(), this.gr.camera.fov));
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.phase === 'playing') this.pause(); });
     window.addEventListener('blur', () => { if (this.phase === 'playing') this.pause(); });
 
-    window.addEventListener('orientationchange', () => window.setTimeout(() => this.onResize(), 250));
+    window.addEventListener('orientationchange', () => window.setTimeout(() => this.scheduleResize(), 250));
     window.addEventListener('chagy:touchmode', () => { this.setPlayUi(this.phase === 'playing'); this.refreshTouchTitle(); });
     $('btn-fullscreen').addEventListener('click', () => this.toggleFullscreen());
     this.refreshTouchTitle();
@@ -732,7 +731,7 @@ export class Game {
       $('pause').hidden = true;
       this.finish(true, 'retire');
     });
-    for (const id of ['btn-quality', 'btn-quality2']) $(id).addEventListener('click', () => this.chooseQuality(nextQualityInCycle(this.gr.quality)));
+    for (const id of ['btn-quality', 'btn-quality2']) $(id).addEventListener('click', () => this.chooseQuality(nextPref(this.qualityPref)));
     for (const id of ['btn-datasaver', 'btn-datasaver2']) $(id).addEventListener('click', () => this.setDataSaver(!this.dataSaver));
     if (this.social.enabled) this.social.attachUi(new SocialUi(this.social, { play: (c) => this.startRun(c) }));
     for (const id of ['btn-flash', 'btn-flash2']) $(id).addEventListener('click', () => { this.flashReduced = !this.flashReduced; STORE.set('flash', this.flashReduced ? 'reduced' : 'full'); this.refreshToggleLabels(); });
@@ -748,22 +747,26 @@ export class Game {
   // lifecycle
   // =====================================================================
 
-  /** The player picked a tier with the settings button: it is saved and leaves data saver. */
-  private chooseQuality(q: Quality): void {
+  /** The player picked a graphics mode with the settings button (Auto or a tier): it is saved and leaves data saver. */
+  private chooseQuality(pref: QualityPref): void {
     if (this.dataSaver) { this.dataSaver = false; STORE.set('datasaver', '0'); }
-    this.applyQuality(q, true);
+    this.qualityPref = pref;
+    STORE.set('quality', pref);
+    this.lowerings = 0;
+    this.frameWatch.reset();
+    this.applyQuality(tierForPref(pref, readDeviceHints(), false));
   }
 
   /** Data saver: the low tier with a smaller pixel ratio and fewer particles (saved). */
   private setDataSaver(on: boolean): void {
     this.dataSaver = on;
     STORE.set('datasaver', on ? '1' : '0');
-    this.applyQuality(on ? 'low' : startTier(STORE.get('quality', ''), readDeviceHints(), false));
+    this.applyQuality(tierForPref(this.qualityPref, readDeviceHints(), on));
   }
 
   /** Applies a tier. `save` stores it as the player's choice (the settings button, or the
    *  one-off drop on a device that cannot hold the frame rate); automatic picks are not saved. */
-  private applyQuality(q: Quality, save = false): void {
+  private applyQuality(q: Quality): void {
     const cfg = QUALITY_TIERS[q];
     this.gr.maxPixelRatio = this.dataSaver ? DATA_SAVER.pixelRatioCap : Infinity;
     this.gr.setQuality(q);
@@ -778,6 +781,10 @@ export class Game {
     this.stage.setShadowMapSize(cfg.shadowMapSize, q === 'high' ? 34 : 30);
     this.skyEnv.setEnabled(q !== 'low');
     this.fx.setDensity(cfg.fxDensity * (this.dataSaver ? DATA_SAVER.fxDensityScale : 1));
+    this.fx.setParticleCap(cfg.caps.particles);
+    this.decals.setCap(cfg.caps.decals);
+    this.bulletCap = cfg.caps.bullets;
+    this.frameWatch.reset(); // the change recompiles shaders and rebuilds targets: do not judge the frames right after it
     this.stage.grass.setDensity(cfg.grassBlades / GRASS_BASE_COUNT);
     this.stage.fire.setCaps(cfg.fire);
     this.stage.setTreeQuality(cfg.trees);
@@ -793,7 +800,6 @@ export class Game {
     });
     this.fx.setCameraScale(window.innerHeight * this.gr.renderer.getPixelRatio(), this.gr.camera.fov);
     this.squad.setQuality(cfg.squad);
-    if (save) STORE.set('quality', q);
     this.refreshToggleLabels();
   }
 
@@ -805,7 +811,7 @@ export class Game {
   }
 
   private refreshToggleLabels(): void {
-    const q = `GRAPHICS: ${this.gr.quality.toUpperCase()}`;
+    const q = `GRAPHICS: ${this.qualityPref === 'auto' ? `AUTO · ${this.gr.quality.toUpperCase()}` : this.gr.quality.toUpperCase()}`;
     const s = `SOUND: ${this.audio.muted ? 'OFF' : 'ON'}`;
     $('btn-quality').textContent = q;
     $('btn-quality2').textContent = q;
@@ -827,6 +833,45 @@ export class Game {
     this.scenicOn = on;
     STORE.set('scenic', on ? 'on' : 'off');
     this.refreshToggleLabels();
+  }
+
+  /** At most one resize per frame, however many resize, zoom, fullscreen and rotation events arrive. */
+  private resizeQueued = false;
+  private scheduleResize(): void {
+    if (this.resizeQueued) return;
+    this.resizeQueued = true;
+    requestAnimationFrame(() => { this.resizeQueued = false; this.gr.refreshPixelRatio(); this.onResize(); });
+  }
+
+  /** The device pixel ratio changes with browser zoom and when the window moves to another screen: `(resolution: Ndppx)` stops matching. */
+  private watchPixelRatio(): void {
+    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    mq.addEventListener('change', () => { this.scheduleResize(); this.watchPixelRatio(); }, { once: true });
+  }
+
+  // ---- WebGL context loss ---------------------------------------------------
+  private contextLosses = 0;
+
+  /** The browser took the graphics context away (a driver reset, too many contexts, a sleeping GPU). */
+  private onContextLost(e: Event): void {
+    e.preventDefault(); // tells the browser we want it back
+    this.contextLosses++;
+    if (this.phase === 'playing') this.pause();
+  }
+
+  /** The context is back: three.js re-uploads buffers and textures by itself, but the render targets are rebuilt here.
+   *  After repeated losses the tier steps down, because the device is struggling. */
+  private onContextRestored(): void {
+    const next = tierAfterLoss(this.gr.quality, this.contextLosses);
+    if (next !== this.gr.quality) {
+      this.applyQuality(next);
+      this.hud.toast(`GRAPHICS SET TO ${next.toUpperCase()} AFTER A GRAPHICS RESET`, 3200);
+    } else {
+      this.gr.setQuality(this.gr.quality);
+    }
+    this.gr.renderer.shadowMap.needsUpdate = true;
+    this.frameWatch.reset();
+    this.onResize();
   }
 
   private onResize(): void {
@@ -962,6 +1007,26 @@ export class Game {
     this.pause();
   }
 
+  /** Called once the title is on screen and playable: fetches the ally models (the squirrel first, then PAKO) without holding anything up. */
+  startBackgroundLoads(): void {
+    void loadAllyAsset('squirrel').then((a) => { this.squirrelGltf = a; this.refreshTitleSquirrel(); return loadAllyAsset('pako'); }).then((a) => { this.pakoAsset = a; });
+  }
+
+  /** The caged squirrel on the title was built from the stand-in: build it again from the real model. */
+  private refreshTitleSquirrel(): void {
+    const s = this.titleScene;
+    if (!s || s.freedThisCycle || this.squirrelGltf.source !== 'glb') return;
+    const old = s.captive;
+    const { x, z } = old.root.position;
+    this.gr.scene.remove(old.root);
+    old.dispose();
+    const captive = new SquirrelActor(this.squirrelGltf, SQUIRREL_VARIANTS.rookie);
+    captive.setCaptive(true);
+    captive.place(x, z, 0);
+    this.gr.scene.add(captive.root);
+    s.captive = captive;
+  }
+
   setReady(): void {
     const b = $('btn-start') as HTMLButtonElement;
     b.disabled = false;
@@ -1004,6 +1069,7 @@ export class Game {
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
     if (!this.quietStartHint) this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
     this.dashCount = 0;
+    this.frameWatch.reset();
     this.upgrades = [];
     this.upFx = NO_EFFECTS;
     this.pendingPicks = [];
@@ -1161,7 +1227,7 @@ export class Game {
     this.domeUses = 0;
     this.inst = 0;
     this.dimT = this.finisherT = this.kickX = this.kickZ = 0;
-    for (const pz of this.pizzas) this.gr.scene.remove(pz.obj);
+    for (const pz of this.pizzas) disposeTree(pz.obj);
     this.pizzas = [];
     this.pizzaFound = 0;
     this.powers.clear();
@@ -1353,6 +1419,8 @@ export class Game {
     this.last = now;
     // a hidden tab renders nothing (requirement G6); browsers throttle rAF there, this makes it explicit
     if (document.hidden) return;
+    // no graphics context: nothing can be drawn, and the run is held until it is back
+    if (this.gr.renderer.getContext().isContextLost()) { if (this.phase === 'playing') this.pause(); return; }
     this.clock += raw;
 
     if (this.phase === 'playing') this.watchFrameRate(raw);
@@ -1405,21 +1473,16 @@ export class Game {
     for (const s of this.debugPakos) s.actor.update(dt, s.state, s.moving);
   }
 
-  /** If the device cannot hold ~30 fps, step down one tier (high, medium, low) and say so. */
+  /** In Auto, if the frame rate stays under 40 fps, step down one tier (high, medium, low) and say so. A tier the player chose is left alone. */
   private watchFrameRate(raw: number): void {
-    if (this.fpsChecks >= 3 || this.gr.quality === 'low') return;
-    this.fpsT += raw;
-    this.fpsN++;
-    if (this.fpsT < 5) return;
-    const avg = this.fpsT / this.fpsN;
-    this.fpsT = 0;
-    this.fpsN = 0;
-    this.fpsChecks++;
-    if (avg > 0.034) {
-      const lower = nextLowerQuality(this.gr.quality);
-      this.applyQuality(lower, true);
-      this.hud.toast(`GRAPHICS SET TO ${lower.toUpperCase()} FOR SMOOTHER PLAY`, 3200);
-    }
+    if (this.qualityPref !== 'auto' || this.gr.quality === 'low') return;
+    const avg = this.frameWatch.add(raw);
+    if (avg === null) return;
+    const lower = lowerTo(this.qualityPref, this.gr.quality, avg, this.lowerings);
+    if (!lower) return;
+    this.lowerings++;
+    this.applyQuality(lower);
+    this.hud.toast(`GRAPHICS SET TO ${lower.toUpperCase()} FOR SMOOTHER PLAY`, 3200);
   }
 
   private step(dt: number, raw: number): void {
@@ -2256,7 +2319,20 @@ export class Game {
 
   private releaseBullet(b: Bullet): void {
     b.mesh.visible = false;
-    this.bulletPool.push(b.mesh);
+    // the pool keeps a bounded number of idle meshes; the rest leave the scene (their geometry and materials are shared)
+    if (this.bulletPool.length >= Game.BULLET_POOL_MAX) this.gr.scene.remove(b.mesh);
+    else this.bulletPool.push(b.mesh);
+  }
+
+  private static readonly BULLET_POOL_MAX = 96;
+
+  /** Adds a shot. If the tier's cap of live shots is reached, the oldest one is dropped first. */
+  private pushBullet(b: Bullet): void {
+    while (this.bullets.length >= this.bulletCap) {
+      const old = this.bullets.shift();
+      if (old) this.releaseBullet(old);
+    }
+    this.bullets.push(b);
   }
 
   /** Spawn the shots of a weapon from (x,z) in direction dir. Used for both CHAGY and his echo. */
@@ -2306,7 +2382,7 @@ export class Game {
       mesh.position.set(ox, oy, oz);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.set(-Math.atan(slope), a, 0);
-      this.bullets.push({
+      this.pushBullet({
         mesh, x: ox, y: oy, vy: slope * def.speed, oy, z: oz, vx: Math.sin(a) * def.speed, vz: Math.cos(a) * def.speed, life: def.life,
         dmg: def.damage * mult, pierce: def.pierce, hit: new Set(), echo, hostile: false, debt: 0, r: id === 'lance' ? 0.3 : 0.18,
         homing: id === 'seeker',
@@ -2620,7 +2696,7 @@ export class Game {
       mesh.position.set(x, oy, z);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.set(-Math.atan(slope), dir, 0);
-      this.bullets.push({ mesh, x, y: oy, vy: slope * speed, oy, z, vx: Math.sin(dir) * speed, vz: Math.cos(dir) * speed, life: 4, dmg: damage, pierce: 0, hit: new Set(), echo: false, hostile: true, debt, r: 0.28, atAlly: ally ?? undefined });
+      this.pushBullet({ mesh, x, y: oy, vy: slope * speed, oy, z, vx: Math.sin(dir) * speed, vz: Math.cos(dir) * speed, life: 4, dmg: damage, pierce: 0, hit: new Set(), echo: false, hostile: true, debt, r: 0.28, atAlly: ally ?? undefined });
     },
     // slams and lunges are ground attacks: they pass underneath a player who is clear of the ground
     // (bullets are not, they go through hurtPlayer directly and still hit)
@@ -2738,6 +2814,10 @@ export class Game {
 
   /** Remove an enemy from the scene and free its GPU resources. */
   private retire(e: Enemy): void {
+    // lookup tables keyed by the enemy must not keep it, and its meshes, alive
+    this.ramCd.delete(e);
+    this.squirrelStrikeCd.delete(e);
+    this.taunted.delete(e);
     this.gr.scene.remove(e.group);
     e.group.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -3598,9 +3678,7 @@ export class Game {
    *  shorter for Paradox copies than it would be for a full cinematic Prime sequence, per
    *  Addendum A.3 — the squirrel then actually joins the fight as a squad member. */
   private onCageFreed(c: CageEnt): void {
-    this.gr.scene.remove(c.obj);
-    c.shieldMat.dispose();
-    c.ringMat.dispose();
+    disposeTree(c.obj);
     // the cuffs and cage vanish in the burst below; the freed squirrel is built fresh as a
     // squad member, so the captive copy is retired here
     this.gr.scene.remove(c.captive.root);
@@ -3981,9 +4059,7 @@ export class Game {
   private resetSquadAndCages(): void {
     this.pakoRide.release();
     for (const c of this.cages) {
-      this.gr.scene.remove(c.obj);
-      c.shieldMat.dispose();
-      c.ringMat.dispose();
+      disposeTree(c.obj);
       this.gr.scene.remove(c.captive.root);
       c.captive.dispose();
     }
@@ -4457,7 +4533,7 @@ export class Game {
     const cx = p.x + Math.cos(a) * r;
     const cz = p.z + Math.sin(a) * r;
     if (!inWorld(cx, cz, 8)) return;
-    for (const k of kinds) {
+    for (const k of kinds.slice(0, enemyRoom(this.enemies.length, kinds.length))) {
       const e = this.spawnEnemy(k, cx + this.rng.range(-4, 4), cz + this.rng.range(-4, 4), 'patrol');
       e.homeX = e.wx = p.x + this.rng.range(-8, 8);
       e.homeZ = e.wz = p.z + this.rng.range(-8, 8);
@@ -4474,7 +4550,7 @@ export class Game {
       const d = Math.hypot(c.x - p.x, c.z - p.z);
       if (c.garrison.length === 0 && c.cool <= 0 && d < 58 && d > 26 && !this.ending && this.enemies.length < maxAlive(this.tier) + 4) {
         const kinds = composeGroup(this.rng, this.tier, c.region, campSize(this.rng, this.tier));
-        c.garrison = kinds.map((k) => this.spawnEnemy(k, c.x + this.rng.range(-4, 4), c.z + this.rng.range(-4, 4), 'patrol'));
+        c.garrison = kinds.slice(0, enemyRoom(this.enemies.length, kinds.length)).map((k) => this.spawnEnemy(k, c.x + this.rng.range(-4, 4), c.z + this.rng.range(-4, 4), 'patrol'));
         c.cool = 150;
         this.decals.add('scorch', c.x, c.z, 0, 5);
         this.stage.grass.addBurn(c.x, c.z, 2.4, 0.55);
@@ -4581,7 +4657,7 @@ export class Game {
       }
       if (t >= 0.6 && !this.gunshipDropped) {
         this.gunshipDropped = true;
-        for (let i = 0; i < 2; i++) this.spawnEnemy('drone', p.x + this.rng.range(-14, 14), p.z - 18 + this.rng.range(-4, 4), 'hunt');
+        for (let i = 0; i < enemyRoom(this.enemies.length, 2); i++) this.spawnEnemy('drone', p.x + this.rng.range(-14, 14), p.z - 18 + this.rng.range(-4, 4), 'hunt');
       }
       if (this.gunshipT >= 1) { this.gunshipT = -1; this.gunship.group.visible = false; this.gunship.light.intensity = 0; }
     }
@@ -5011,7 +5087,7 @@ export class Game {
       mesh.position.set(m.x, my, m.z);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.set(-Math.atan(cs), a, 0);
-      this.bullets.push({
+      this.pushBullet({
         mesh, x: m.x, y: my, vy: cs * def.speed, oy: my, z: m.z, vx: Math.sin(a) * def.speed, vz: Math.cos(a) * def.speed, life: def.life,
         dmg: def.damage * mult, pierce: 0, hit: new Set(), echo: false, hostile: false, debt: 0, r: 0.2,
       });
@@ -5659,7 +5735,7 @@ export class Game {
   // ---- hidden pizza (Pizzarophuges easter eggs) ----
 
   private placePizzas(): void {
-    for (const pz of this.pizzas) this.gr.scene.remove(pz.obj);
+    for (const pz of this.pizzas) disposeTree(pz.obj);
     this.pizzas = [];
     this.pizzaFound = 0;
     const spots = [...this.layout.pizzas];
@@ -5685,7 +5761,7 @@ export class Game {
       if (this.rng.chance(dt * 2.5)) this.fx.mote(pz.x + (this.rng.next() - 0.5) * 0.8, 0.4 + this.rng.next() * 0.8, pz.z + (this.rng.next() - 0.5) * 0.8, 0xffd27a, 0.1, 1.0);
       if (!p.dead && Math.hypot(p.x - pz.x, p.z - pz.z) < 1.4) {
         pz.got = true;
-        this.gr.scene.remove(pz.obj);
+        disposeTree(pz.obj);
         this.pizzaFound++;
         this.stats.pizzas = this.pizzaFound;
         this.stats.score += 500;
@@ -5727,7 +5803,8 @@ export class Game {
       resumeAudio: () => this.audio.unlock(),
       // three.js re-uploads every buffer, texture and target into the new context by itself;
       // freeing the old pipeline here would only make the browser warn about foreign objects
-      restoreGraphics: () => { this.gr.renderer.shadowMap.needsUpdate = true; this.onResize(); },
+      // the game rebuilds its own render targets when the context returns (Game.onContextRestored, bound at construction)
+      restoreGraphics: () => { this.gr.renderer.shadowMap.needsUpdate = true; },
     };
   }
 
@@ -5757,6 +5834,24 @@ export class Game {
       lightning: (dx = 0, dz = -12) => this.strikeAt(this.p.x + dx, this.p.z + dz, Math.hypot(dx, dz)),
       weather: (rain: number, dust: number, wet = rain) => { this.debugWeather = rain || dust || wet ? { rain, dust, wet } : null; },
       kill: () => this.hurtPlayer(9999, 0, 0, 0, 0),
+      /** Soak harness only (scripts/soak.cjs): one simulated frame without drawing. Keeps the run going. */
+      soakFrame: (dt: number) => {
+        if (this.phase === 'ended') this.startRun(null);
+        if (this.phase !== 'playing') return;
+        if (this.pickerOpen) { (document.querySelector('#up-cards .up-card') as HTMLElement | null)?.click(); return; }
+        this.step(dt, dt);
+        this.runStructure();
+        this.fx.update(dt);
+        this.liftToGround();
+        this.input.endFrame();
+      },
+      /** Soak harness only: sizes of the per-run collections that must stay bounded. */
+      soakCounts: () => ({
+        bullets: this.bullets.length, bulletPool: this.bulletPool.length, enemies: this.enemies.length, corpses: this.corpses.length,
+        pickups: this.pickups.length, ramCd: this.ramCd.size, squirrelStrikeCd: this.squirrelStrikeCd.size, taunted: this.taunted.size,
+        echoPending: this.echoLog.pending, thunderQueue: this.thunderQueue.length, strikes: this.strikes.length, alerts: this.alerts.length,
+        swarms: (this.fx as unknown as { swarms: unknown[] }).swarms.length, sceneChildren: this.gr.scene.children.length,
+      }),
       givePower: (id: PowerUpId) => this.grantPower(id, this.p.x, this.p.z),
       dropPower: (id: PowerUpId, dx = 3, dz = -3) => this.dropPower(id, this.p.x + dx, this.p.z + dz),
       shatter: (i = 0) => { const sp = this.stage.spires[i]; if (sp) this.shatterSpire(sp, sp.x + 1, sp.z + 1, -0.7, -0.7); },

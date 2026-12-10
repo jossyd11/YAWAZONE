@@ -613,3 +613,7 @@ body.calm :not(.spin), body.calm :not(.spin)::before, body.calm :not(.spin)::aft
 body.touch #runmissions .rm-full { display: none; }
 body.touch #runmissions .rm-short { display: inline; }
 body.touch #runmissions { top: calc(264px + var(--sa-t)); left: calc(10px + var(--sa-l)); right: auto; width: auto; white-space: nowrap; gap: 2px; letter-spacing: 0.06em; text-align: left; }
+
+/* loading bar: follows the bytes of the files the title waits for (src/core/perf/loadProgress.ts) */
+#loading-bar { width: min(320px, 70vw); height: 4px; background: rgba(25,227,201,0.18); overflow: hidden; }
+#loading-fill { display: block; width: 0; height: 100%; background: var(--teal); box-shadow: 0 0 10px var(--teal); transition: width 0.25s ease-out; }

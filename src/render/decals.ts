@@ -61,9 +61,16 @@ export class Decals {
     this.clear();
   }
 
+  /** The most decals alive at once (a tier cap, at most `CAP`). The oldest is overwritten first. */
+  private cap = CAP;
+  setCap(n: number): void {
+    this.cap = Math.max(1, Math.min(CAP, Math.floor(n)));
+    if (this.head >= this.cap) this.head = 0;
+  }
+
   add(kind: DecalKind, x: number, z: number, rot: number, size: number): void {
     const i = this.head;
-    this.head = (this.head + 1) % CAP;
+    this.head = (this.head + 1) % this.cap;
     const round = kind !== 'skid';
     this.aPos.setXYZ(i, x, z, rot);
     this.aSize.setXYZ(i, kind === 'skid' ? 0.34 : size, kind === 'skid' ? size : size, round ? 1 : 0);

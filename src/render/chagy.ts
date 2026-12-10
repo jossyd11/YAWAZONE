@@ -1,3 +1,4 @@
+import { loadProgress } from '../core/perf/loadProgress';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -13,7 +14,11 @@ export const RIDE_STRIKE_TIME = 0.55;
 
 let template: Promise<GLTF> | null = null;
 export function loadChagy(): Promise<GLTF> {
-  template ??= new GLTFLoader().loadAsync(chagyUrl);
+  if (!template) {
+    loadProgress.begin('chagy');
+    template = new GLTFLoader().loadAsync(chagyUrl, (e) => loadProgress.update('chagy', e.loaded, e.lengthComputable ? e.total : 0));
+    template.finally(() => loadProgress.done('chagy')).catch(() => {});
+  }
   return template;
 }
 

@@ -14,6 +14,14 @@ export function tierFor(kills: number): number {
 
 export const maxAlive = (tier: number): number => 8 + tier * 2;
 
+/** The most hostiles alive at once, whatever asks for more (patrols, camps, the gunship's drones). The boss is not counted against it. */
+export const ENEMY_CEILING = 40;
+
+/** How many of `want` new hostiles may be added to `alive` without passing `ENEMY_CEILING`. */
+export function enemyRoom(alive: number, want: number): number {
+  return Math.max(0, Math.min(want, ENEMY_CEILING - alive));
+}
+
 /** What a group of hostiles is made of. Heavier groups come with higher tiers, the city fields drones, the coast brutes. */
 export function composeGroup(rng: Rng, tier: number, region: Region, size: number): EnemyKind[] {
   const out: EnemyKind[] = [];

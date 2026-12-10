@@ -233,3 +233,12 @@ The jam rules require licences that permit browser distribution and a credit lis
 - Hostile fire is an octahedron (diamond) and friendly fire is the streak, so the two differ by shape and not only colour. A shot reflected by the Aegis shield becomes a streak. The crosshair is solid, dashed (blocked) or dotted (empty).
 - Text floor: `--fs-min` (11px). Every font size below 11px in `style.css` and `social.css` is `max(var(--fs-min), Npx)`. Run missions have a short wording on touch screens and sit in the left column there, clear of the thumb buttons.
 - Browser checks: `.og-cli/verify-slice-d.cjs` (policy, shapes, text floor, clipping, overflow at 1024x640, 800x500 and 844x390 touch) and `.og-cli/audit-text.cjs`.
+
+## Performance and resilience (SPEC 8)
+- Loading: files the title waits for report bytes to `core/perf/loadProgress.ts`; the bar follows them. The squirrel and PAKO models load after the title is playable (`Game.startBackgroundLoads`) with a procedural stand-in meanwhile.
+- Graphics modes: `core/perf/qualityMode.ts` (Auto, High, Medium, Low). `chagy.quality` stores `auto` or a tier. Auto steps down only, never saves. Per-tier caps live in `QUALITY_TIERS[tier].caps`.
+- Caps: particles and decals are rings sized by the tier, live shots are capped (oldest dropped), the idle bullet pool is 96, hostiles are capped at 40.
+- Context loss: `Game` listens on the canvas from construction; it pauses, stops drawing while lost, rebuilds render targets on restore, and from the second loss steps the tier down.
+- Resize: `scheduleResize` coalesces every trigger into one resize per frame; `GameRenderer.resize` skips unchanged sizes.
+- Disposal: `render/disposeTree.ts` frees the geometry and materials of anything thrown away (pizza slices, cages).
+- Tools: `scripts/soak.cjs`, `leak-hunt.cjs`, `verify-resilience.cjs`, `verify-loading.cjs`, `perf-baseline.cjs`. The numbers are in `docs/PERF_BASELINE.md`.

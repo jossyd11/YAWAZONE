@@ -1,3 +1,4 @@
+import { loadProgress } from '../core/perf/loadProgress';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -51,7 +52,9 @@ async function load(name: string, lod: Lod): Promise<WorldModel | null> {
     return null;
   }
   try {
-    const gltf = await getLoader().loadAsync(url);
+    const pid = `world:${name}:${lod}`;
+    loadProgress.begin(pid);
+    const gltf = await getLoader().loadAsync(url, (e) => loadProgress.update(pid, e.loaded, e.lengthComputable ? e.total : 0)).finally(() => loadProgress.done(pid));
     gltf.scene.updateMatrixWorld(true);
     let mesh: THREE.Mesh | null = null;
     gltf.scene.traverse((o) => {

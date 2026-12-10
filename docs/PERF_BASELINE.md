@@ -151,3 +151,63 @@ Initial JS is now about 412 kB gzip against the project's 250 kB budget (SPEC 8)
 | Initial JS gzip (main + three) | 412,703 B | 414052 B | +1349 B |
 
 Initial JS is about 414 kB gzip against the 250 kB budget (SPEC 8).
+
+
+# SPEC 8: before and after
+
+Taken 2026-12-10 and 11 on the SPEC 8 branch. "Before" is commit `3185a76` (end of SPEC 7), built in a separate folder and measured with the same scripts. Same sandbox limits as above: software GL, so **frame rate is still not measured**.
+
+## What changed in the numbers
+
+| Measure | Before | After | Change |
+|---|---|---|---|
+| Bytes to reach the title (loopback, uncompressed) | 8,116,293 | 5,944,064 | -26.8% |
+| of which GLB | 6,547,872 | 4,369,532 | -33.3% (squirrel and PAKO now load after the title) |
+| Time until "ENTER YAWA ZONE" works, 5 Mbit/s link | 13.7 s | 10.2 s | -3.5 s |
+| same, 12 Mbit/s | 6.1 to 6.8 s | 4.7 to 5.3 s | -1.4 s |
+| same, 50 Mbit/s | 2.0 to 3.4 s | 1.8 to 3.1 s | within noise |
+| same, loopback | 0.90 s | 0.83 s | within noise |
+| Draw calls, title scene, high / medium / low | 158 / 156 / 117 | 159 / 157 / 117 | +1 (the new HUD from earlier slices) |
+| Budget per tier (new, in `QUALITY_TIERS.caps`) | none | 190 / 180 / 140 | |
+| JS to reach the title, gzip (main + three) | 241.9 + 182.4 = 424.3 kB | 243.8 + 182.4 = 426.2 kB | +1.9 kB |
+| `dist/index.html` (uncompressed, as required) | 23,963 B | 24,112 B | |
+| JS heap at the title (Chromium estimate) | 78 to 82 MB | 51 to 65 MB | varies with when it is read |
+
+The 10 s time-to-playable limit the platform documents is met on a 5 Mbit/s link by a hair (10.2 s, uncompressed files; a real host compresses the JS, which is another 1 MB), and by a wide margin above that. CHAGY alone is 3.8 MB of the 5.9 MB left and cannot be deferred: the title scene is built around him.
+
+## Long run (soak): 30 minutes of game time
+
+`scripts/soak.cjs`: the simulation is stepped at 60 steps a second with synthetic keyboard and mouse, runs are ended by the boss or by death and restarted, the upgrade picker and the late game are reached each run, and one real frame is drawn every 10 game seconds. It does not draw every frame (software GL would take hours) and it does not measure GPU memory.
+
+| Measure | Before the fixes | After the fixes |
+|---|---|---|
+| JS heap growth after warm-up | 0.12 MB/min | 0.04 to 0.06 MB/min (two seeds) |
+| Geometries left behind per new run (`leak-hunt`) | about 6.5 (187 to 219 over 6 runs), textures +6 | none (183, 179, 175, 175, 179, 179) |
+| Geometries thrown away without disposal at the end | not measured (the detector is new) | 0 (the self-test, which leaks one on purpose, is seen) |
+| `ramCd` (a table keyed by enemy) | grew to 24 in one run and was cleared only on reset | at most 10, entries leave when the enemy does |
+| Idle bullet meshes kept | grew to the busiest moment (49 seen) | at most 96, fewer seen (38) |
+| Live hostiles | 144 seen in one run | at most 33 in the two final soaks; hard ceiling 40 |
+| Page errors | 0 | 0 |
+
+How to read the 144: it appeared once, in one 30-minute run, rose 15 a minute for eight minutes, and did not appear in any of the several 30-minute soaks that followed on the fixed build, so its cause was not found. The ceiling (`ENEMY_CEILING`, 40) stops it from becoming a frame-rate collapse whatever the cause, and the soak fails if the peak passes 40.
+
+The pass rules (all in `scripts/soak.cjs`): heap slope under 1 MB/min; texture, program, mesh and scene-child counts may not reach a new high in the last third beyond a small allowance; no collection above a fixed ceiling; no orphaned geometry above 3. The raw geometry count is reported but not judged, because it follows how many robots are alive.
+
+## Checks that now exist (all pass on this branch)
+
+| Script | What it checks |
+|---|---|
+| `scripts/verify-resilience.cjs` | graphics modes and Auto lowering, caps applied per tier, draw calls within budget, a flood of 500 shots, context loss and restore (run and title), hidden tab, 60 resize events in one tick, window resize, pixel-ratio change, fullscreen |
+| `scripts/verify-loading.cjs` | the loading bar never goes back and has real steps; the squirrel and PAKO arrive after the title is playable |
+| `scripts/soak.cjs` | the long run above |
+| `scripts/leak-hunt.cjs` | which action leaves GPU objects behind |
+
+## Not measured, not done
+
+- **Frame rate on a laptop, 1080p, and a real GPU.** Still needs a device. Run `perf-baseline.cjs` there, or play with `?debug`.
+- **GPU memory.** Only three.js's own counts and the JS heap.
+- **The first-download size budget.** The project's own rule (`tech.md`) says 250 kB gzip of JS; the title needs 426 kB (three.js is 182 kB of it, the game 244 kB). It was 424 kB before this spec. I looked for what could leave the first download: the OpenGame SDK is 75 kB of the 723 kB main file (about 22 kB gzip), but it is wired in synchronously and the owner's preview, leaderboards, radio and invite link all went through it, so I did not risk it. The Settings, Shop and Credits screens are about 12 kB together and would save about 4 kB gzip. Neither is worth the risk close to the deadline. The budget cannot be met without removing features; the owner should decide whether to relax it.
+- **Auto never raises the tier.** It starts on medium (low on weak devices) and only steps down. High is a manual choice.
+- **A context loss while the game is still loading** is not handled (the loading screen would stay up). Losses after the title are.
+- **The `(resolution)` media query path for moving a window between screens.** The emulation here does not fire it. Browser zoom, which fires `resize`, is tested.
+- **Fullscreen on iOS.** Not available there anyway.

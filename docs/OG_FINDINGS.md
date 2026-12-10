@@ -109,3 +109,10 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 - Verified in Chromium (software GL): motion policy for default, shake off, system reduced motion, and shake on with system reduced; hostile and enemy-fired bullets are diamonds; crosshair line styles; no visible text under 11px and nothing clipped or outside the window in title, Settings, Shop, run and results at 1024x640, 800x500 and 844x390 (touch). Slice B script re-run: still all pass.
 - Found while testing: the run-missions list from slice B ran off the bottom of a short touch screen and sat over the thumb buttons. Fixed in this slice (left column, short wording).
 - Not verified: colour vision itself (no simulation tool was used; the shape cue is by construction), a real device, hit-stop feel (only its scale is checked), gamepad (the game has none), iOS Safari.
+
+## SPEC 8
+- `opengame check . --build` exit 0, same 3 heuristic findings. No new finding. Scanner clean.
+- `index.html` is still served uncompressed (24,112 bytes).
+- Re-ran the earlier browser scripts after these changes (settings, offline, slices B, C, D): all pass.
+- Found by the new soak and leak tools and fixed: pizza and cage meshes were never disposed (about 8 geometries a run), and lookup tables keyed by enemy kept dead enemies alive.
+- Not verified: frame rate on a real GPU, GPU memory, first-download size against the 250 kB gzip budget (it is 426 kB, was 424 kB; see `docs/PERF_BASELINE.md`), a context loss while loading.
