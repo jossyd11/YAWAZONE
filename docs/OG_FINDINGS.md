@@ -93,3 +93,8 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 ## SPEC 7 slice A
 - `opengame check . --build` exit 0, same 3 heuristic findings as before (two outbound links in about.html, one relay-name false positive). No new finding.
 - Verified in Chromium (software GL): rebinding, swap, reset, volume buses, shake, credits layering, reload persistence, tutorial steps, skip, replay, offline reload. Not verified: the debt step ending by itself in a browser (software GL runs game time at roughly 3% of wall time; covered by unit tests), real devices, touch wording.
+
+## SPEC 7 slice B
+- `opengame check . --build` exit 0, same 3 heuristic findings. No new finding.
+- Verified in Chromium (software GL): HUD missions and payment, picker (cards, hold, Esc, key and click), synergy card offered, max-health change, normal-run victory (cause `victory`, mode `standard`, VICTORY screen with mission and upgrade rows), Daily modifiers untouched and same cards for the same Daily, 1024x640 fit.
+- Not verified: balance (no playtest of whether upgrades or the 750 bonus feel right), the Daily damage modifiers (glass-cannon) together with upgrades in a browser (the multipliers are separate factors; no combined run was made), touch picking on a device.

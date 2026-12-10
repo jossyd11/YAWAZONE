@@ -82,6 +82,7 @@
         <canvas id="minimap" width="168" height="168"></canvas>
         <div id="objective"></div>
         <div id="mission" hidden></div>
+        <div id="runmissions" hidden aria-label="Run missions"></div>
         <div id="prompt" hidden></div>
         <div id="speedo" hidden><b id="speedo-n">0</b><span>KM/H</span><i><u id="speedo-bar"></u></i></div>
         <div id="radio" hidden></div>
@@ -187,6 +188,14 @@
       </section>
 
       <!-- Pause -->
+      <section id="upgrade" class="screen dim" hidden role="dialog" aria-modal="true" aria-labelledby="up-title">
+        <div class="panel wide">
+          <h2 id="up-title">CHOOSE AN UPGRADE</h2>
+          <p id="up-sub"></p>
+          <div id="up-cards"></div>
+          <p id="up-have" class="up-have"></p>
+        </div>
+      </section>
       <section id="pause" class="screen dim" hidden>
         <div class="panel">
           <h2>TIME HOLDS</h2>
