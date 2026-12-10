@@ -37,10 +37,14 @@ const RULES = [
 ];
 
 /**
- * Rules a file is exempt from. `package-lock.json` carries npm `funding` metadata (for example a
- * patreon link for a dependency's maintainer); it is not shipped in the build.
+ * Rules a file is exempt from, by rule name. `package-lock.json` carries npm `funding` metadata (for example a
+ * patreon link for a dependency's maintainer); it is not shipped in the build. Keep this list short and give a reason.
  */
-const EXEMPT = { 'package-lock.json': new Set(['payments']) };
+const EXEMPT = {
+  'package-lock.json': new Set(['payments']),
+  // OG spec data copied from the OpenGame SDK: "stripe" is a shirt style there, not a payment provider
+  'src/render/og/ogSpec.js': new Set(['payments']),
+};
 
 const json = process.argv.includes('--json');
 

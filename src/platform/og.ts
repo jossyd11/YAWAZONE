@@ -3,6 +3,7 @@
  * (or the types from `./ogService`). A test fails if another file under `src/` imports the SDK.
  */
 import { og } from '@opengamehq/sdk';
+import { portraitUrl, readAvatar, watchAvatar, type Avatar } from '@opengamehq/sdk/avatar';
 import manifest from '../../opengame.json';
 import { createOgService, type SdkLike } from './ogService';
 
@@ -16,3 +17,27 @@ export const ogService = createOgService(sdk, {
 });
 
 export type { GamePlayer, OgMode, OgResult, OgService } from './ogService';
+
+/** The player's OG, as the SDK names its parts. Held in memory only: never stored, logged or sent anywhere. */
+export type OgAvatar = Avatar;
+
+/** The sizes OpenGame serves a portrait at. Draw them at 1x or a whole multiple, since they are pixel art. */
+export type PortraitSize = 64 | 128 | 256 | 512;
+
+/**
+ * Calls `listener` with the player's OG now, and again only when the look or outfit changes (a guest signing in,
+ * switching account, or signing out, which gives null). A guest, a preview and an older runtime give null.
+ */
+export function watchPlayerAvatar(listener: (avatar: OgAvatar | null) => void): () => void {
+  return watchAvatar(og, listener);
+}
+
+/** The head portrait for the dark UI, or null when there is no OG. The address names a look, not a player. */
+export function ogPortraitUrl(avatar: OgAvatar | null | undefined, size: PortraitSize): string | null {
+  return portraitUrl(avatar, { size, theme: 'dark' });
+}
+
+/** Reads a recipe pair into parts. For checks and the debug hook only: the game gets its OG from `watchPlayerAvatar`. */
+export function parseAvatar(recipe: { look?: string; character?: string } | null | undefined): OgAvatar | null {
+  return readAvatar(recipe as never);
+}

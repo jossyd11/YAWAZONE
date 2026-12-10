@@ -117,3 +117,17 @@ The SDK (`@opengamehq/sdk` 0.5.1) and the service layer are now in the main chun
 The initial JS is now about 396 kB gzip against the project's 250 kB budget. The platform's own limits (50 MiB initial download) are far away. The SDK is the fixed cost of OpenGame services; the rest is existing code. Reducing it is SPEC 8 work.
 
 Boot timing in headless Chromium on software GL (1280×720, `?debug`), three runs of the new build: page load to an enabled start button took 712 to 839 ms (before: 830 ms). That is within run-to-run noise, and the start button does not wait for the SDK.
+
+### SPEC 3 and SPEC 4 (2026-12-10)
+
+Same method (`gzip -c` on the built files). SPEC 3 added the leaderboard code and screen. SPEC 4 added the companion code (small) and the OG model, which is a separate lazy chunk.
+
+| Measure | After SPEC 2 | After SPEC 4 | Change |
+|---|---|---|---|
+| `index-*.js` gzip | 213,880 B | 222,408 B | +8,528 B (SPEC 3 and the SPEC 4 wiring) |
+| `three-*.js` gzip | 182,411 B | 182,415 B | none |
+| Initial JS gzip (main + three) | 396,291 B | 404,823 B | +8,532 B |
+| `ogModel-*.js` (lazy) raw / gzip | none | 155,528 B / 46,891 B | loaded only when a player has an OG |
+| `dist/` files / bytes (per `opengame check`) | 43 / 13,384,068 | 44 / 13,567,662 | +1 file, +183,594 B |
+
+The OG model chunk is not referenced from `index.html` and not preloaded. A guest never downloads it (checked in a browser: no request for it). Initial JS is about 405 kB gzip against the project's 250 kB budget (SPEC 8).
