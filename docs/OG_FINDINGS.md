@@ -89,3 +89,7 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 - **Allowance after:** 4 of 5 deploys left today, 0 of 2 jam entries used.
 - **Login:** the CLI was signed in only for this deploy, then logged out. The token was revoked and the stored login deleted.
 - **Not done:** the hosted behaviour has not been played yet. See the checklist in `.kiro/specs/opengame-06-challenges/tasks.md` and the owner's notes. Update this section when the preview has been played and the review has finished.
+
+## SPEC 7 slice A
+- `opengame check . --build` exit 0, same 3 heuristic findings as before (two outbound links in about.html, one relay-name false positive). No new finding.
+- Verified in Chromium (software GL): rebinding, swap, reset, volume buses, shake, credits layering, reload persistence, tutorial steps, skip, replay, offline reload. Not verified: the debt step ending by itself in a browser (software GL runs game time at roughly 3% of wall time; covered by unit tests), real devices, touch wording.

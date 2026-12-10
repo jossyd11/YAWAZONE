@@ -19,6 +19,10 @@ import { createRunSubmitter } from './platform/runSubmitter';
 import { RunSaveStatus } from './ui/RunSaveStatus';
 import { LeaderboardUi } from './ui/LeaderboardUi';
 import { LevelLine } from './ui/LevelLine';
+import { SettingsStore } from './game/settings';
+import { SettingsUi } from './ui/SettingsUi';
+import { TutorialUi } from './ui/TutorialUi';
+import { CreditsUi } from './ui/CreditsUi';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const loading = document.getElementById('loading')!;
@@ -102,7 +106,6 @@ async function boot(): Promise<void> {
     // the player's OG as a companion that follows CHAGY. The model code loads only when an OG arrives.
     const companion = new OgCompanion();
     game.sceneRoot.add(companion.root);
-    game.onFrame = (f) => companion.update(f);
     const ogToggle = new OgToggle((on) => companion.setEnabled(on));
     companion.setEnabled(ogToggle.enabled);
     watchPlayerAvatar((avatar) => {
@@ -138,6 +141,28 @@ async function boot(): Promise<void> {
         if (r.final && (r.state === 'saved' || r.state === 'new-best')) refreshLevel();
       });
     };
+    // settings: volume, shake, key bindings. Applied at once and saved; storage that refuses only means this visit.
+    let storage: Storage | null = null;
+    try { storage = window.localStorage; } catch { storage = null; }
+    const settings = new SettingsStore(storage);
+    settings.onChange((p) => game.applySettings(p));
+    const credits = new CreditsUi();
+    // first-run tutorial: shown on the first run, skippable, replayable from Settings
+    const tutorial = new TutorialUi({
+      keys: () => settings.profile.keys,
+      touch: () => game.touching,
+      quiet: (on) => { game.quietStartHint = on; },
+      done: () => { if (!settings.profile.tutorialDone) settings.update({ tutorialDone: true }); },
+    });
+    if (!settings.profile.tutorialDone) game.quietStartHint = true;
+    game.onFrame = (f) => { companion.update(f); tutorial.frame(f); };
+    const runStartedBefore = game.onRunStart;
+    game.onRunStart = (info) => {
+      runStartedBefore?.(info);
+      if (tutorial.running) tutorial.runStarted();
+      else if (!settings.profile.tutorialDone) tutorial.start();
+    };
+    new SettingsUi(settings, { replayTutorial: () => tutorial.start(), openCredits: () => credits.open() });
     game.setReady();
     // back button, backgrounding, WebGL context loss and the platform flag
     const shell = new PlatformShell(game.shellHooks(), canvas);

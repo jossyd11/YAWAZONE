@@ -79,6 +79,7 @@ import { SocialFeature } from './social/SocialFeature';
 import { SocialUi } from './social/SocialUi';
 import { scaledCount, type DailyChallenge, type EndCause, type RunSetup } from '../core/social';
 import type { RunMode } from '../core/leaderboard/boards';
+import { shakeEnabled, type Profile } from '../core/profile/profile';
 import { FALLS_AUDIO, fallsMix, waterAt, waterLayout, type FallsMix, type Listener, type WaterLayout } from '../core/water';
 import { distanceToFootprint, FOOTPRINTS } from '../core/vehicles/footprint';
 import { SHOT, burnAlong, easeAim, shotSlope as solveSlope, traceShot, type ShotTrace, type ShotWorld } from '../core/combat/aimSolve';
@@ -645,6 +646,8 @@ export class Game {
   private debugCloseupYaw = 0.52;
   /** True when the OS asks for reduced motion: camera shake is disabled (requirement G7). */
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** The player's screen-shake choice: null follows the operating system's reduced-motion setting. */
+  private shakeSetting: boolean | null = null;
   private fpsT = 0;
   private fpsN = 0;
   private fpsChecks = 0;
@@ -870,7 +873,13 @@ export class Game {
    * Set by main.ts. Called once per rendered frame, just before the ground lift, so visual-only add-ons (the OG
    * companion) can follow the player. It gets plain numbers and nothing it does can affect the game.
    */
-  onFrame?: (f: { dt: number; active: boolean; x: number; z: number; aim: number; vx: number; vz: number }) => void;
+  onFrame?: (f: { dt: number; active: boolean; x: number; z: number; aim: number; vx: number; vz: number; probe: { armed: boolean; shots: number; dashes: number } }) => void;
+  /** True while the tutorial is teaching the first steps: the plain run-start hint is left out. Set by main. */
+  quietStartHint = false;
+  /** True when the touch controls are in use. */
+  get touching(): boolean { return this.input.touchMode; }
+  /** Dashes made this run (read by the tutorial; never changes play). */
+  private dashCount = 0;
 
   /** The scene, for add-ons that only look at the game. Objects added here are lifted onto the terrain. */
   get sceneRoot(): THREE.Scene {
@@ -880,6 +889,13 @@ export class Game {
   /** OG Radio is playing and the player chose it: silence the game's own music (not its sound effects). */
   setMusicSuppressed(on: boolean): void {
     this.audio.setMusicSuppressed(on);
+  }
+
+  /** The player's saved settings: key bindings, volume and screen shake. Called at start and on every change. */
+  applySettings(p: Pick<Profile, 'keys' | 'volume' | 'shake'>): void {
+    this.input.setBindings(p.keys);
+    this.audio.setLevels(p.volume);
+    this.shakeSetting = p.shake;
   }
 
   /** A friend's invite code: the title's start button plays that challenge. Pass null to clear it. */
@@ -948,7 +964,8 @@ export class Game {
     this.scenic.reset();
     this.placePizzas();
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
-    this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
+    if (!this.quietStartHint) this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
+    this.dashCount = 0;
     this.runMode = daily?.code ? 'challenge' : daily ? 'daily' : 'standard';
     this.runChallengeCode = daily?.code ?? null;
     this.pendingChallenge = null;
@@ -1259,6 +1276,7 @@ export class Game {
       dt: this.phase === 'playing' ? raw : 0,
       active: (this.phase === 'playing' || this.phase === 'paused') && !this.p.dead && !this.driving,
       x: this.p.x, z: this.p.z, aim: this.p.aim, vx: this.p.vx + this.p.kx, vz: this.p.vz + this.p.kz,
+      probe: { armed: this.held !== null, shots: this.stats.shots, dashes: this.dashCount },
     });
     this.liftToGround();
     // the end screen holds its last frame while a share card encodes (Social S1)
@@ -1649,6 +1667,7 @@ export class Game {
       p.dashZ = dl > 0 ? mv.z / dl : Math.cos(p.aim);
       const slip = this.powers.isActive('slipstream');
       p.dashT = DASH_TIME;
+      this.dashCount++;
       this.dashCdMax = DASH_COOLDOWN * (slip ? 0.5 : 1);
       p.dashCd = this.dashCdMax;
       this.phased = false;
@@ -5067,7 +5086,7 @@ export class Game {
     const lb = this.moments.letterbox();
     if (this.letterboxEl) this.letterboxEl.style.setProperty('--lb', lb.toFixed(3));
     document.body.classList.toggle('diving', mo?.kind === 'dive' && !this.reducedMotion);
-    const shake = this.reducedMotion ? 0 : this.shakeAmt * 0.45 + (stage >= 3 ? 0.04 : 0);
+    const shake = !shakeEnabled({ shake: this.shakeSetting }, this.reducedMotion) ? 0 : this.shakeAmt * 0.45 + (stage >= 3 ? 0.04 : 0);
     const orbit = orbitOffset(title ? 0 : this.cam.yaw + ask.orbit, CAMERA_BASE.oz * this.camZoom * lerp(1, 0.85, this.cine));
     let ox = orbit.x;
     let oz = orbit.z;

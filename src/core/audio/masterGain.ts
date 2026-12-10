@@ -14,3 +14,13 @@ export function masterTarget(playerMuted: boolean, hostMuted: boolean): number {
 export function musicGateTarget(suppressed: boolean): number {
   return suppressed ? 0 : 1;
 }
+
+/** The game's own bus levels before the player's volume setting. */
+export const SFX_BASE = 0.8;
+export const MUSIC_BASE = 0.5;
+
+/** A bus level with the player's 0 to 1 volume applied. Bad volume reads as full (1). */
+export function busLevel(base: number, volume: number): number {
+  const v = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
+  return base * v;
+}

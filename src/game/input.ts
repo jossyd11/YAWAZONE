@@ -1,3 +1,5 @@
+import { DEFAULT_BINDINGS, buildTranslation, translate, type Bindings } from '../core/input/keymap';
+
 const STICK_DEADZONE = 0.15;
 const AIM_THRESHOLD = 0.28;
 
@@ -11,6 +13,8 @@ const coarse = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?
  */
 export class Input {
   private keys = new Set<string>();
+  /** physical key to the code the game reads (see core/input/keymap.ts). Defaults to the identity for every game key. */
+  private translation: ReadonlyMap<string, string> = buildTranslation(DEFAULT_BINDINGS);
   private pressed = new Set<string>();
   mouseX = 0;
   mouseY = 0;
@@ -42,10 +46,15 @@ export class Input {
       const ui = t instanceof HTMLButtonElement || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t instanceof HTMLAnchorElement;
       // (menus and the end screen are off the 'playing' body class: there everything works as normal)
       if (!ui && document.body.classList.contains('playing') && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-      this.keys.add(e.code);
-      this.pressed.add(e.code);
+      const code = translate(this.translation, e.code);
+      if (!code) return; // a key that used to do something and is now bound to nothing
+      this.keys.add(code);
+      this.pressed.add(code);
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      const code = translate(this.translation, e.code);
+      if (code) this.keys.delete(code);
+    });
     window.addEventListener('blur', () => this.reset());
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
@@ -89,6 +98,12 @@ export class Input {
     });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('wheel', (e) => { this.wheel += e.deltaY; }, { passive: true });
+  }
+
+  /** The player's key bindings. Held keys are released so nothing sticks across the change. */
+  setBindings(b: Readonly<Bindings>): void {
+    this.translation = buildTranslation(b);
+    this.reset();
   }
 
   /** Wheel movement since the last call (positive scrolls down). Reading it clears it. */
