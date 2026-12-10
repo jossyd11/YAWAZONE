@@ -27,4 +27,9 @@ Each task ends with `bash /projects/sandbox/.og-cli/verify.sh`.
 - [x] C.4 Game: dash trail colour, crosshair colour, starting upgrade for normal runs only; results rows.
 - [x] C.5 Shop and mission board screen, title button with the coin count.
 - [x] C.6 Browser verification: `.og-cli/verify-slice-c.cjs`.
-## Slice D: feel and visual accessibility (not started)
+## Slice D: feel and visual accessibility
+- [x] D.1 `core/feel/motion.ts`: one motion policy from the shake setting and the system's reduced-motion request, tests (D1).
+- [x] D.2 Apply it: camera kicks, HUD jitter, hit-stop length, `body.calm` for UI animation (D1).
+- [x] D.3 Hostile fire is a diamond, friendly fire a streak; crosshair states differ by line style (D2).
+- [x] D.4 Text floor of 11px (`--fs-min`) and layout fixes at 1024x640, 800x500 and 844x390 touch (D3).
+- [x] D.5 Browser verification: `.og-cli/verify-slice-d.cjs`, `audit-text.cjs`.

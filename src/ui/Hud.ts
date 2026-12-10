@@ -130,6 +130,12 @@ export class Hud {
     }
   }
 
+  private jitterAllowed = true;
+  /** Whether the HUD may jitter at high time debt (off when screen shake is off or the system asks for reduced motion). */
+  setJitterAllowed(on: boolean): void {
+    this.jitterAllowed = on;
+  }
+
   update(s: HudState): void {
     const hpPct = Math.max(0, s.hp / s.maxHp);
     this.hpFill.style.transform = `scaleX(${hpPct})`;
@@ -167,9 +173,9 @@ export class Hud {
     this.set('stage', this.debtStage, STAGE_NAMES[s.stage]);
     this.debtPanel.dataset.stage = String(s.stage);
     this.set('hint', this.debtHint, DEBT_HINTS[s.stage]);
-    this.root.classList.toggle('jitter-1', s.stage === 1);
-    this.root.classList.toggle('jitter-2', s.stage === 2);
-    this.root.classList.toggle('jitter-3', s.stage === 3);
+    this.root.classList.toggle('jitter-1', this.jitterAllowed && s.stage === 1);
+    this.root.classList.toggle('jitter-2', this.jitterAllowed && s.stage === 2);
+    this.root.classList.toggle('jitter-3', this.jitterAllowed && s.stage === 3);
 
     this.updatePowers(s.powers);
     this.updateFlow(s.flow);

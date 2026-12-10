@@ -14,7 +14,9 @@ export class RunMissionsUi {
     this.root.replaceChildren(...list.map((m) => {
       const row = document.createElement('div');
       row.className = m.done ? 'rm done' : 'rm';
-      row.textContent = m.label;
+      const full = document.createElement('span'); full.className = 'rm-full'; full.textContent = m.label;
+      const short = document.createElement('span'); short.className = 'rm-short'; short.textContent = m.short;
+      row.append(full, short);
       const n = document.createElement('b');
       n.textContent = m.done ? 'DONE' : `${m.value}/${m.goal}`;
       row.append(n);

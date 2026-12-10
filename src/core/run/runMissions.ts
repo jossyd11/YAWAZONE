@@ -28,21 +28,23 @@ export interface MissionTemplate {
   readonly group: MissionGroup;
   readonly goal: number;
   readonly label: string;
+  /** A shorter wording for small touch screens. */
+  readonly short: string;
   readonly read: (s: RunSnapshot) => number;
 }
 
 export const MISSION_BONUS = 750;
 
 export const MISSION_POOL: readonly MissionTemplate[] = [
-  { id: 'kills30', group: 'combat', goal: 30, label: 'DEFEAT 30 HOSTILES', read: (s) => s.kills },
-  { id: 'kills60', group: 'combat', goal: 60, label: 'DEFEAT 60 HOSTILES', read: (s) => s.kills },
-  { id: 'maru', group: 'combat', goal: 1, label: 'SILENCE MARU', read: (s) => (s.maruDown ? 1 : 0) },
-  { id: 'phases5', group: 'skill', goal: 5, label: 'PHASE-DODGE 5 HITS', read: (s) => s.phases },
-  { id: 'dashes12', group: 'skill', goal: 12, label: 'DASH 12 TIMES', read: (s) => s.dashes },
-  { id: 'powerups4', group: 'skill', goal: 4, label: 'USE 4 POWER-UPS', read: (s) => s.powerups },
-  { id: 'tier3', group: 'progress', goal: 3, label: 'REACH TIER 3', read: (s) => s.tier },
-  { id: 'freed2', group: 'progress', goal: 2, label: 'FREE 2 SQUIRRELS', read: (s) => s.freed },
-  { id: 'contracts3', group: 'progress', goal: 3, label: 'CLEAR 3 CONTRACTS', read: (s) => s.contracts },
+  { id: 'kills30', group: 'combat', goal: 30, label: 'DEFEAT 30 HOSTILES', short: '30 HOSTILES', read: (s) => s.kills },
+  { id: 'kills60', group: 'combat', goal: 60, label: 'DEFEAT 60 HOSTILES', short: '60 HOSTILES', read: (s) => s.kills },
+  { id: 'maru', group: 'combat', goal: 1, label: 'SILENCE MARU', short: 'SILENCE MARU', read: (s) => (s.maruDown ? 1 : 0) },
+  { id: 'phases5', group: 'skill', goal: 5, label: 'PHASE-DODGE 5 HITS', short: '5 PHASES', read: (s) => s.phases },
+  { id: 'dashes12', group: 'skill', goal: 12, label: 'DASH 12 TIMES', short: '12 DASHES', read: (s) => s.dashes },
+  { id: 'powerups4', group: 'skill', goal: 4, label: 'USE 4 POWER-UPS', short: '4 POWER-UPS', read: (s) => s.powerups },
+  { id: 'tier3', group: 'progress', goal: 3, label: 'REACH TIER 3', short: 'TIER 3', read: (s) => s.tier },
+  { id: 'freed2', group: 'progress', goal: 2, label: 'FREE 2 SQUIRRELS', short: 'FREE 2', read: (s) => s.freed },
+  { id: 'contracts3', group: 'progress', goal: 3, label: 'CLEAR 3 CONTRACTS', short: '3 CONTRACTS', read: (s) => s.contracts },
 ];
 
 const BY_ID: ReadonlyMap<string, MissionTemplate> = new Map(MISSION_POOL.map((m) => [m.id, m]));
@@ -57,6 +59,7 @@ export function pickMissions(seed: number): string[] {
 export interface MissionProgress {
   id: string;
   label: string;
+  short: string;
   value: number;
   goal: number;
   done: boolean;
@@ -78,7 +81,7 @@ export function progressOf(board: MissionBoard, snap: RunSnapshot): MissionProgr
     const t = BY_ID.get(id);
     if (!t) continue;
     const value = Math.max(0, Math.min(t.goal, Math.floor(t.read(snap))));
-    out.push({ id, label: t.label, value, goal: t.goal, done: board.done.includes(id) || value >= t.goal });
+    out.push({ id, label: t.label, short: t.short, value, goal: t.goal, done: board.done.includes(id) || value >= t.goal });
   }
   return out;
 }

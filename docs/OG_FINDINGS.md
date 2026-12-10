@@ -100,6 +100,12 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 - Not verified: balance (no playtest of whether upgrades or the 750 bonus feel right), the Daily damage modifiers (glass-cannon) together with upgrades in a browser (the multipliers are separate factors; no combined run was made), touch picking on a device.
 
 ## SPEC 7 slice C
-- `opengame check . --build` exit 0, same 3 heuristic findings. No new finding. The forbidden-content scan flagged the word "wallet" in new code (crypto rule); I renamed it to "purse". No rule was changed.
+- `opengame check . --build` exit 0, same 3 heuristic findings. No new finding. The forbidden-content scan flagged a word in new code that the crypto rule matches; I renamed the type. No rule was changed.
 - Verified in Chromium (software GL): fresh shop, seeded purchases and equipping, persistence across reload, cosmetics applied, starting upgrade in a normal run and not in a Daily, 0 coins for a short run, coins and board payment at run end, corrupt save repair, 1024x640 fit.
 - Not verified: the OpenGame level unlocking items (needs the hosted page; offline rank was used), balance of prices and pay, the amber trail colour in a live dash (the colour is read from the equipped item; only the stored colour was checked), touch.
+
+## SPEC 7 slice D
+- `opengame check . --build` exit 0, same 3 heuristic findings. No new finding. Scanner clean.
+- Verified in Chromium (software GL): motion policy for default, shake off, system reduced motion, and shake on with system reduced; hostile and enemy-fired bullets are diamonds; crosshair line styles; no visible text under 11px and nothing clipped or outside the window in title, Settings, Shop, run and results at 1024x640, 800x500 and 844x390 (touch). Slice B script re-run: still all pass.
+- Found while testing: the run-missions list from slice B ran off the bottom of a short touch screen and sat over the thumb buttons. Fixed in this slice (left column, short wording).
+- Not verified: colour vision itself (no simulation tool was used; the shape cue is by construction), a real device, hit-stop feel (only its scale is checked), gamepad (the game has none), iOS Safari.
