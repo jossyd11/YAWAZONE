@@ -1,38 +1,24 @@
-# Assets and pre-existing work (disclosure)
+# Asset provenance
 
-The Kiroween rules require disclosure of anything not built during the submission period (Oct 30 to Dec 4, 2026).
+This file records third-party and pre-existing assets used by Chronicle of CHAGY, along with original project work. Keep it current whenever assets are added, removed or replaced.
 
-## Pre-existing (created before the submission period)
-| Item | What it is | How it is used |
+## Pre-existing or externally sourced assets
+
+| Item | Source / notes | Use |
 |---|---|---|
-| CHAGY 3D model | Generated in Meshy AI | Player character and Echo Shadow |
-| Story bible "YAWA ZONE: The Chronicle of CHAGY" (Draft 1) | Written lore, 6 chapters | Lore steering doc, UI text |
-| Xand3dmachine (fork of Sandflow-ai/sand3d) | 3D effect code | Weapon materialization VFX (if integrated). **Check its licence is compatible before including.** |
-| CHAGY character and brand | Mascot of @chasingjiggy | Protagonist |
-| Squirrel 3D model (`src/assets/squirrel.glb`), rigged with Mixamo animation clips | Fetched from IPFS via Pinata gateway (`bafybeiedrjbihqfzu67o5yf4ouyv7kbxngnuj7n2hy2b6vzqjudz7yufkq`). Rights to use confirmed by the project owner. Optimized during the submission period with `@gltf-transform/cli` (dedupe, prune, textures resized from 4096px to 1024px and re-encoded as WebP): 42.24 MB &rarr; 2.6 MB, geometry/skeleton/all 20 animation clips unchanged. Unoptimized original kept locally at `src/assets/source/squirrel.original.glb` (git-ignored, not committed). **Phase B pass:** `gltf-transform optimize --compress meshopt --texture-size 1024 --simplify false` took it from 2.6 MB to 914 KB (15,160 triangles, 24 joints, 20 clips, all unchanged). Loaded with `MeshoptDecoder` (`src/render/loadAlly.ts`). Pre-meshopt copy kept at `src/assets/source/squirrel.pre-meshopt.glb` (git-ignored). | Hedonistic Squirrel companion model, all variants (Section 4.1 / Addendum A.2) |
-| PAKO 3D model (`src/assets/pako.glb`) | Supplied by the project owner (Google Drive, December 2026), rigged on a Mixamo skeleton with 11 baked clips. Original source and rights: TODO (owner to confirm). Optimised with `@gltf-transform/cli@4.5.1 optimize --compress meshopt --texture-compress webp --texture-size 1024 --simplify false`: 37.8 MB &rarr; 1.26 MB, 10,418 triangles, 80 joints, all 11 clips unchanged. Hips travel is stripped at load so clips play in place (`PakoActor.ts`). Unoptimised original kept locally at `src/assets/source/pako.original.glb` (git-ignored). | PAKO ally (Phase F4) |
+| CHAGY 3D model | Generated with Meshy AI | Player character and Echo Shadow |
+| Story bible, “YAWA ZONE: The Chronicle of CHAGY” | Existing project lore | Story and player-facing text |
+| Xand3dmachine (Sandflow-ai/sand3d fork) | External effect code; verify licence compatibility before reuse | Not integrated; weapon materialization currently uses an original dissolve shader |
+| CHAGY character and brand | Project-owner brand | Protagonist |
+| Squirrel 3D model | Retrieved from IPFS via Pinata; verify and document rights before redistribution | Ally character |
+| PAKO 3D model | Supplied by the project owner; source and rights should be confirmed before redistribution | Ally character |
 
-## Created during the submission period
-| Item | Source/tool | Licence |
-|---|---|---|
-| Game code (`src/`) | Built with Kiro | MIT |
-| Trees: acacia and baobab geometry, wind and push shaders (`src/render/trees.ts`) | Original procedural code, no external model or texture files | MIT (original) |
-| Ally placeholders and procedural animation (`src/render/ally/allyFallback.ts`, `proceduralPose.ts`, `PakoActor.ts`) | Original primitives and code, used when a model file is missing or fails to load | MIT (original) |
-| Robot and boss models | Procedural primitives built in code (`src/render/enemyModels.ts`) | MIT (original) |
-| Weapon models | Procedural primitives (`src/render/materialize.ts`) | MIT (original) |
-| Terrain, waterfall, cairns and beacons | Procedural: heightfield, meshes, shaders and particles built in code (`src/core/terrain/`, `src/render/terrain/`); the Horizon Rail icon is an original SVG in `src/ui/weaponIcons.ts` | MIT (original) |
-| Water: falls, pool, stream, spray, mist, ripples | Procedural meshes, shaders and particles (`src/core/water/`, `src/render/water/`); no texture files | MIT (original) |
-| Water sound: roar, wading, splashes | Procedural Web Audio from the engine's white-noise buffer (`src/audio/waterAudio.ts`); no sample files | MIT (original) |
-| Arena, towers, ruins, Mend Dome, sky | Procedural geometry and shaders (`src/render/stage.ts`) | MIT (original) |
-| Audio (music and all effects) | Generated at runtime with WebAudio (`src/audio/AudioEngine.ts`). No sample files | MIT (original) |
-| Fonts: Orbitron, Rajdhani | npm `@fontsource/orbitron`, `@fontsource/rajdhani`, bundled | SIL Open Font License 1.1 |
-| App icons (`public/icon*.png`, `icon.svg`) | Generated by `scripts/make-icons.py` | MIT (original) |
-| three.js | npm `three` | MIT |
-| Vite, Vitest, fast-check, TypeScript | npm dev dependencies, not shipped in the game | MIT / Apache-2.0 |
+## Original project work and dependencies
 
-## Not integrated
-- **Xand3dmachine**: not used. Weapon materialization uses an original dissolve shader. The `MaterializeEffect` interface in `src/render/materialize.ts` is the seam where it could be added once its licence is checked.
+Game logic, procedural environment and character elements, effects, and audio are implemented in the project. Third-party dependencies and bundled fonts retain their respective licences; see their package and licence files. The project is distributed under the MIT License, subject to the licences and rights of included third-party materials.
 
-## Rules of thumb
-- No copyrighted music or third-party trademarks in the game or demo video.
-- Record the source and licence of every third-party asset here the moment it is added.
+## Asset maintenance
+
+- Record the source, permitted use and licence for each external model, texture, font, sound or code dependency.
+- Do not redistribute an asset until its source and rights are clear.
+- Check the applicable licence before integrating external code or assets.
