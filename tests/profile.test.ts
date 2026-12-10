@@ -64,8 +64,8 @@ describe('the OG is never stored (A1)', () => {
     const text = serializeProfile(p);
     for (const word of ['panda', 'tangerine', 'avatar', 'look', 'character', 'portrait', 'opengame', 'recipe', 'secret']) expect(text).not.toContain(word);
   });
-  it('writes only the five known top-level fields', () => {
-    expect(Object.keys(JSON.parse(serializeProfile(defaultProfile()))).sort()).toEqual(['keys', 'shake', 'tutorialDone', 'v', 'volume']);
+  it('writes only the six known top-level fields', () => {
+    expect(Object.keys(JSON.parse(serializeProfile(defaultProfile()))).sort()).toEqual(['keys', 'progress', 'shake', 'tutorialDone', 'v', 'volume']);
   });
   it('saves a clean profile even when handed one with extra fields', () => {
     const s = mem();

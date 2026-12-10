@@ -5,14 +5,15 @@
  *   and known fields are kept and clamped.
  * - Only the fields below are ever kept or written. Anything else in the stored object (including anything that
  *   looks like an OG recipe) is dropped on read, so it cannot be written back.
- * - `MIGRATIONS` upgrades an older save one version at a time. Slice C adds `progress` as version 2.
+ * - `MIGRATIONS` upgrades an older save one version at a time. Version 2 (slice C) added `progress`.
  *
  * The older single-key settings (`chagy.quality`, `chagy.muted`, `chagy.flash` and so on) are separate and unchanged.
  */
 import { sanitizeBindings, type Bindings } from '../input/keymap';
+import { defaultProgress, sanitizeProgress, type Progress } from '../meta/progress';
 
 export const PROFILE_KEY = 'chagy.profile';
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 /** A save longer than this is not ours. */
 const MAX_CHARS = 20_000;
 
@@ -31,6 +32,8 @@ export interface Profile {
   keys: Bindings;
   /** The first-run tutorial was finished or skipped. */
   tutorialDone: boolean;
+  /** Coins, the mission board, owned and equipped items (slice C). Added in version 2. */
+  progress: Progress;
 }
 
 export interface StorageLike {
@@ -39,7 +42,7 @@ export interface StorageLike {
 }
 
 export function defaultProfile(): Profile {
-  return { v: PROFILE_VERSION, volume: { master: 1, music: 1, sfx: 1 }, shake: null, keys: sanitizeBindings(null), tutorialDone: false };
+  return { v: PROFILE_VERSION, volume: { master: 1, music: 1, sfx: 1 }, shake: null, keys: sanitizeBindings(null), tutorialDone: false, progress: defaultProgress() };
 }
 
 function level(v: unknown, fallback: number): number {
@@ -52,6 +55,8 @@ type Raw = Record<string, unknown>;
 const MIGRATIONS: Record<number, (o: Raw) => Raw> = {
   // 0 is a save with no version (anything written before the profile existed): the fields have the same meaning
   0: (o) => ({ ...o, v: 1 }),
+  // 1 to 2: `progress` is new; a version 1 save has none, and the reader gives it the defaults
+  1: (o) => ({ ...o, v: 2 }),
 };
 
 function migrate(o: Raw): Raw {
@@ -81,12 +86,13 @@ export function parseProfile(raw: unknown): Profile {
     shake: typeof o.shake === 'boolean' ? o.shake : null,
     keys: sanitizeBindings(o.keys),
     tutorialDone: o.tutorialDone === true,
+    progress: sanitizeProgress(o.progress),
   };
 }
 
 export function serializeProfile(p: Profile): string {
   // build the object again from known fields, so nothing else can ride along
-  return JSON.stringify({ v: PROFILE_VERSION, volume: { master: p.volume.master, music: p.volume.music, sfx: p.volume.sfx }, shake: p.shake, keys: p.keys, tutorialDone: p.tutorialDone });
+  return JSON.stringify({ v: PROFILE_VERSION, volume: { master: p.volume.master, music: p.volume.music, sfx: p.volume.sfx }, shake: p.shake, keys: p.keys, tutorialDone: p.tutorialDone, progress: p.progress });
 }
 
 export function loadProfile(storage: StorageLike | null): Profile {

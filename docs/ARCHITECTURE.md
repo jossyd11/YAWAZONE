@@ -219,3 +219,11 @@ The jam rules require licences that permit browser distribution and a credit lis
 - Offers and missions are seeded: a Daily or challenge uses its seed (same cards for the same earlier picks, same three missions), a normal run uses a random seed.
 - Run missions (`src/core/run/runMissions.ts`): one each from combat, skill and progress. Each pays `MISSION_BONUS` (750) once. They are separate from the older rolling contracts in `core/missions.ts`.
 - Browser check: `.og-cli/verify-slice-b.cjs`.
+
+## Meta progression (SPEC 7, slice C)
+- Save: `chagy.profile` is now version 2. `progress` holds coins, lifetime coins earned, runs, wins, the board, owned items and the three equipped slots. Version 1 saves read with default progress. Bad values are repaired on read (equipped items must be owned, the board is always three different goals).
+- Coins: only from playing, on the player's device. A run under 20 seconds pays 0 and does not count. Pay is score/1000 (max 40) + 5 per tier + 60 for a victory + 20 per run mission + 5, at most 185 per run. Board goals pay their own coins when they fill.
+- Board (`core/meta/board.ts`): 3 goals that count across runs; a filled goal pays once, can unlock an item, and is replaced by a seeded draw from the board's own counter.
+- Shop (`core/meta/shop.ts`): dash trail and crosshair colours (cosmetic only) and a starting upgrade. The starting upgrade applies to normal runs only, never to a Daily or a challenge. Level gate: the better of the OpenGame level (when known) and a local rank (1 + coins earned / 400), so the shop works offline.
+- No real money, no chain, nothing leaves the device. The OG recipe is still never saved.
+- Browser check: `.og-cli/verify-slice-c.cjs`.

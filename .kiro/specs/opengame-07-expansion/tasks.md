@@ -20,5 +20,11 @@ Each task ends with `bash /projects/sandbox/.og-cli/verify.sh`.
 - [x] B.4 UI: picker (click, tap or keys 1 to 3), HUD mission list, results rows (B2, B3).
 - [x] B.5 Final boss ends every run in victory (B1).
 - [x] B.6 Browser verification: `.og-cli/verify-slice-b.cjs`.
-## Slice C: meta progression (not started)
+## Slice C: meta progression
+- [x] C.1 Profile v2 with `progress` and a 1 to 2 migration, tests (C1).
+- [x] C.2 `core/meta/board.ts`: 3 persistent goals, seeded refills, one payment per goal, tests (C1).
+- [x] C.3 `core/meta/shop.ts` and `progress.ts`: coins, items, level gate (OpenGame level or local rank), per-run pay, tests (C2, C3).
+- [x] C.4 Game: dash trail colour, crosshair colour, starting upgrade for normal runs only; results rows.
+- [x] C.5 Shop and mission board screen, title button with the coin count.
+- [x] C.6 Browser verification: `.og-cli/verify-slice-c.cjs`.
 ## Slice D: feel and visual accessibility (not started)

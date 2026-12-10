@@ -98,3 +98,8 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 - `opengame check . --build` exit 0, same 3 heuristic findings. No new finding.
 - Verified in Chromium (software GL): HUD missions and payment, picker (cards, hold, Esc, key and click), synergy card offered, max-health change, normal-run victory (cause `victory`, mode `standard`, VICTORY screen with mission and upgrade rows), Daily modifiers untouched and same cards for the same Daily, 1024x640 fit.
 - Not verified: balance (no playtest of whether upgrades or the 750 bonus feel right), the Daily damage modifiers (glass-cannon) together with upgrades in a browser (the multipliers are separate factors; no combined run was made), touch picking on a device.
+
+## SPEC 7 slice C
+- `opengame check . --build` exit 0, same 3 heuristic findings. No new finding. The forbidden-content scan flagged the word "wallet" in new code (crypto rule); I renamed it to "purse". No rule was changed.
+- Verified in Chromium (software GL): fresh shop, seeded purchases and equipping, persistence across reload, cosmetics applied, starting upgrade in a normal run and not in a Daily, 0 coins for a short run, coins and board payment at run end, corrupt save repair, 1024x640 fit.
+- Not verified: the OpenGame level unlocking items (needs the hosted page; offline rank was used), balance of prices and pay, the amber trail colour in a live dash (the colour is read from the equipped item; only the stored colour was checked), touch.

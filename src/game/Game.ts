@@ -871,7 +871,7 @@ export class Game {
   /** Set by main.ts. Called when a run begins (the game itself knows nothing about OpenGame). */
   onRunStart?: (info: { runId: number; mode: RunMode }) => void;
   /** Set by main.ts. Called once when a run ends, with the plain numbers of that run. */
-  onRunEnd?: (info: { runId: number; mode: RunMode; challengeCode: string | null; cause: string; score: number; kills: number; flow: number; freed: number; durationMs: number; tier: number; newPersonalBest: boolean }) => void;
+  onRunEnd?: (info: { runId: number; mode: RunMode; challengeCode: string | null; cause: string; score: number; kills: number; flow: number; freed: number; durationMs: number; tier: number; newPersonalBest: boolean; missionsDone: number; upgradesPicked: number }) => [string, string][] | void;
 
   /**
    * Set by main.ts. Called once per rendered frame, just before the ground lift, so visual-only add-ons (the OG
@@ -890,6 +890,17 @@ export class Game {
   private pickerOpen = false;
   private pendingPicks: number[] = [];
   private runSeed = 1;
+  // meta progression (slice C): cosmetics and the bought starting upgrade, set by main from the profile
+  private loadoutUpgrade: string | null = null;
+  private loadoutApplied = false;
+  private trailColor: number | null = null;
+  /** Equipped cosmetics and the starting upgrade. `null` is the default look and no starting upgrade. */
+  setMeta(m: { trail: number | null; crosshair: number | null; loadout: string | null }): void {
+    this.trailColor = m.trail;
+    this.loadoutUpgrade = m.loadout;
+    this.crosshair.style.setProperty('--echo', m.crosshair === null ? '' : `#${m.crosshair.toString(16).padStart(6, '0')}`);
+    if (m.crosshair === null) this.crosshair.style.removeProperty('--echo');
+  }
   private board: MissionBoard = { ids: [], done: [] };
   private readonly upgradeUi = new UpgradeUi();
   private readonly runMissionsUi = new RunMissionsUi();
@@ -990,6 +1001,14 @@ export class Game {
     this.runSeed = daily ? daily.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
     this.board = newBoard(this.runSeed);
     this.runMissionsUi.hide();
+    // a bought starting upgrade applies to normal runs only, so the Daily and challenges stay level for everyone
+    this.loadoutApplied = false;
+    if (!daily && this.loadoutUpgrade && upgradeById(this.loadoutUpgrade)) {
+      this.upgrades = [upgradeById(this.loadoutUpgrade)!.id];
+      this.upFx = effectsOf(this.upgrades);
+      this.loadoutApplied = true;
+      this.p.hp = Math.min(this.maxHp, this.p.hp + this.upFx.maxHpBonus);
+    }
     this.runMode = daily?.code ? 'challenge' : daily ? 'daily' : 'standard';
     this.runChallengeCode = daily?.code ?? null;
     this.pendingChallenge = null;
@@ -1271,7 +1290,7 @@ export class Game {
       STORE.set('best', String(this.best));
     }
     this.social.endRun(e.cause, { runScore: this.stats.score, alliesFreed: this.freedCount, enemiesDefeated: this.stats.kills, contractsCompleted: this.missions.completedCount, region: this.region, simNow: this.time });
-    this.onRunEnd?.({ runId: this.runSerial, mode: this.runMode, challengeCode: this.runChallengeCode, cause: e.cause, score: this.stats.score, kills: this.stats.kills, flow: this.flow.best, freed: this.freedCount, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier, newPersonalBest });
+    const metaRows = this.onRunEnd?.({ runId: this.runSerial, mode: this.runMode, challengeCode: this.runChallengeCode, cause: e.cause, score: this.stats.score, kills: this.stats.kills, flow: this.flow.best, freed: this.freedCount, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier, newPersonalBest, missionsDone: this.board.done.length, upgradesPicked: this.upgrades.length - (this.loadoutApplied ? 1 : 0) }) ?? [];
     const daily = this.social.endText(e.cause);
     const text = daily ?? (e.cause === 'retire' ? LOSE_TEXT.retire : e.win ? (this.freedCount > 0 ? WIN_TEXT_SQUAD : WIN_TEXT) : e.cause === 'robots' || e.cause === 'collapse' ? LOSE_TEXT[e.cause] : LOSE_TEXT.retire);
     const panel = document.querySelector('#end .panel') as HTMLElement;
@@ -1303,6 +1322,7 @@ export class Game {
       ['BACKLASHES', String(this.debt.backlashes)],
       ['TIME', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
       ...progressOf(this.board, this.snapshot()).map((m): [string, string] => [`MISSION · ${m.label}`, m.done ? 'DONE' : `${m.value}/${m.goal}`]),
+      ...metaRows,
       ['UPGRADES', this.upgrades.length ? this.upgrades.map((id) => upgradeById(id)?.name ?? id).join(', ') : 'NONE'],
     ];
     $('end-stats').innerHTML = rows.map(([k, v]) => `<div>${k}<span>${v}</span></div>`).join('');
@@ -1715,7 +1735,7 @@ export class Game {
       p.dashT -= dt;
       p.vx = p.dashX * DASH_SPEED;
       p.vz = p.dashZ * DASH_SPEED;
-      if (this.rng.chance(0.9)) this.fx.mote(p.x + (this.rng.next() - 0.5) * 0.5, 0.3 + this.rng.next() * 1.4, p.z + (this.rng.next() - 0.5) * 0.5, 0x6ff7ff, 0.18, 0.5);
+      if (this.rng.chance(0.9)) this.fx.mote(p.x + (this.rng.next() - 0.5) * 0.5, 0.3 + this.rng.next() * 1.4, p.z + (this.rng.next() - 0.5) * 0.5, this.trailColor ?? 0x6ff7ff, 0.18, 0.5);
     } else if (p.hopT > 0) {
       // boost-hop: a committed forward-and-up leap — direction is locked at launch like a
       // dash, but slower and longer, and the vertical arc is carried by the rig's lift
