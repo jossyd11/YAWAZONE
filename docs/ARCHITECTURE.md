@@ -195,3 +195,13 @@ The jam rules require licences that permit browser distribution and a credit lis
 - **Host mute:** the radio is not asked to play while the page has the game muted. After the unmute, "Play again" appears if the radio had been playing.
 - **Keyboard:** while the Music screen is open, every key except Escape (close) and keyup stops at the overlay, so the picker's `P`, `N`, `S`, `R`, `/`, `-`, `=` and Space never reach the game's pause key.
 - **Check hooks (`?debug` only):** `window.__ogRadioStub` supplies a stand-in radio; `__chagy.radio`, `__chagy.music`, `__chagy.mountRealPicker`. Not used in normal play.
+
+## Challenges, no server (SPEC 6)
+
+- **Code to world:** `src/core/social/challengeCode.ts`. A code is 4 to 12 of `A-Z0-9`; the ones the game makes use a 32-symbol alphabet with no `0`, `O`, `1` or `I` (8 symbols, from `crypto.getRandomValues`). `generateChallenge(code, version)` returns the same `DailyChallenge` shape as the daily from `hash32("challenge:" + code + ":" + major)`, so seed, modifier, contract order, storm seed and cage seed are the same on every device. The daily's numbers are unchanged (a test guards it).
+- **Playing one:** a challenge runs on the daily machinery (8 minute timer, the modifier, reseeded RNG), labelled `CHALLENGE · <modifier>`. `SocialFeature.endRun` never records it as a Daily (no daily best, days played or week count); AGAIN replays the same code. Run mode is `challenge` for the run events and the leaderboard tag (the board already declares it, SPEC 3).
+- **Joining:** `og.invite.code` is read after init. A valid code shows a title banner with the code and its modifier, and the title's start button plays it (one click, because browsers need a click for sound). An invalid code is ignored.
+- **Sending:** after a run, on OpenGame only, "Challenge a friend" shows the code, `og.invite.link(code)` (or only the code when it is null), Copy and "Play it now". If the run was a challenge its own code is offered, so both players share a seed.
+- **Never the game's own address:** on OpenGame (or any `opengame.gg` or `opengame.io` host) the old `?c=` share link is dropped and the share card prints "YAWAZONE on OpenGame" instead of the host. The image and text still share. Rules in `src/core/social/shareLinks.ts`.
+- **Offline:** no challenge button, no banner. `players` in `opengame.json` stays `auto` (the brief's suggested `private 1..1` is refused by `opengame check`).
+- **Results screen order:** result text, save line, Leaderboards and Challenge buttons and box, then the stats list, then AGAIN. The save line and buttons come first so the sticky AGAIN button never covers them on a short window.

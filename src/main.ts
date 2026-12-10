@@ -11,6 +11,7 @@ import { registerServiceWorker } from './game/serviceWorker';
 import { DocPages } from './ui/DocPages';
 import { createGameRadio, mountPickerForCheck, ogPortraitUrl, ogService, parseAvatar, watchPlayerAvatar } from './platform/og';
 import { MusicUi } from './ui/MusicUi';
+import { ChallengeUi } from './ui/ChallengeUi';
 import { OgPortraits } from './ui/OgPortrait';
 import { OgCompanion } from './render/og/OgCompanion';
 import { OgToggle } from './ui/OgToggle';
@@ -116,13 +117,18 @@ async function boot(): Promise<void> {
     const musicUi = new MusicUi(radioService, (on) => game.setMusicSuppressed(on));
     // the page's own mute button: the radio is not asked to play while muted; offer Play again afterwards
     ogService.onHostMute((muted) => radioService.hostMuted(muted));
+    // async challenges: a friend's invite code starts a challenge; "Challenge a friend" sends one
+    const challengeUi = new ChallengeUi(ogService, { previewChallenge: (c) => game.previewChallenge(c), setPendingChallenge: (c) => game.setPendingChallenge(c), startChallenge: (c) => game.startChallenge(c) });
+    void ogService.start().then(() => challengeUi.joinFromInvite());
     const saveStatus = new RunSaveStatus();
     const submitter = createRunSubmitter(ogService);
     game.onRunStart = ({ mode }) => {
       saveStatus.clear();
+      challengeUi.runStarted();
       ogService.track('run_start', { mode });
     };
-    game.onRunEnd = ({ runId, mode, cause, score, kills, flow, freed, durationMs, tier, newPersonalBest }) => {
+    game.onRunEnd = ({ runId, mode, challengeCode, cause, score, kills, flow, freed, durationMs, tier, newPersonalBest }) => {
+      challengeUi.runEnded({ challengeCode });
       ogService.track('run_end', { mode, result: cause, score, duration_ms: durationMs, level: tier });
       // the score goes to the board once; the line on the results screen shows how that went
       saveStatus.begin(runId);

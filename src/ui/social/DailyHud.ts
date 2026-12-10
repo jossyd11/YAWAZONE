@@ -14,11 +14,11 @@ export class DailyHud {
   }
 
   /** Call every frame: `left` is null outside a daily run. Writes the DOM only when text changes. */
-  update(modifierId: string | null, left: number | null): void {
+  update(modifierId: string | null, left: number | null, kind: 'daily' | 'challenge' = 'daily'): void {
     const on = modifierId !== null && left !== null;
     if (this.root.hidden === on) this.root.hidden = !on;
     if (!on) return;
-    setText(this.label, t('hud.daily', { mod: modName(modifierId) }));
+    setText(this.label, t(kind === 'challenge' ? 'hud.challenge' : 'hud.daily', { mod: modName(modifierId) }));
     setText(this.time, clockText(left));
     this.root.classList.toggle('low', left <= 30);
   }

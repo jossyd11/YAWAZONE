@@ -8,3 +8,5 @@ export * from './dailyRun';
 export * from './shareCode';
 export * from './socialProgress';
 export * from './deepLink';
+export * from './challengeCode';
+export * from './shareLinks';

@@ -68,3 +68,13 @@ Own findings fixed along the way (not platform findings): the isolation test cau
 ## Runs 25 to 32: SPEC 5, 2026-12-10
 
 `opengame check . --build` ran after each SPEC 5 change set. Every run exited 0 with the same three heuristic findings and nothing new, including after the SDK's radio client and picker entered the build. The `ice-server` evidence moves with the chunk hash and still points at `r.present.stun`. No `fault: platform` finding. Final bundle: 44 files, 13,594,059 bytes.
+
+## Runs 33 to 44: SPEC 6, 2026-12-10
+
+`opengame check . --build` ran after each SPEC 6 change set. One run failed, `fault: game`, `certainty: certain`, and I fixed it in the game as the repair loop says:
+
+| After | Finding | Evidence | Fix | Result |
+|---|---|---|---|---|
+| `players` set in `opengame.json` | `manifest_invalid`, exit 1 | `players: Too small: expected number to be >=2` for `{ mode: "private", min: 1, max: 1 }` (the value the brief suggested) | Restored `"players": "auto"`. A value with `max: 2` would claim a two-player game. | Next run exit 0 |
+
+All other runs exited 0 with the same three heuristic findings and nothing new. No `fault: platform` finding. Final bundle: 44 files, 13,600,371 bytes.

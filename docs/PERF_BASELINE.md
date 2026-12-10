@@ -142,3 +142,12 @@ The SDK's radio client and its picker (which draws in a shadow root) are in the 
 | Initial JS gzip (main + three) | 404,823 B | 412703 B | +7880 B |
 
 Initial JS is now about 412 kB gzip against the project's 250 kB budget (SPEC 8). Moving the radio code behind a dynamic import (loaded only when the page offers the radio) is a cheap win to take then.
+
+### SPEC 6: challenges (2026-12-10)
+
+| Measure | After SPEC 5 | After SPEC 6 | Change |
+|---|---|---|---|
+| `index-*.js` gzip | 230,288 B | 231637 B | +1349 B |
+| Initial JS gzip (main + three) | 412,703 B | 414052 B | +1349 B |
+
+Initial JS is about 414 kB gzip against the 250 kB budget (SPEC 8).

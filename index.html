@@ -135,6 +135,7 @@
           <h1 class="glitch" data-text="CHRONICLE OF CHAGY"><span>CHRONICLE OF</span><br /><span class="big">CHAGY</span></h1>
           <p class="tag">Time is not a tool. It is a debt.</p>
           <div class="menu">
+            <div id="challenge-banner" class="challenge-banner" role="status" hidden></div>
             <button id="btn-start" class="primary" disabled>LOADING…</button>
             <button id="btn-boards-title" class="ghost" type="button" hidden>LEADERBOARDS</button>
             <div class="row">
@@ -208,9 +209,23 @@
           <div class="kicker" id="end-kicker"></div>
           <h2 id="end-title"></h2>
           <p id="end-text"></p>
-          <div class="stats" id="end-stats"></div>
+          <!-- the save line and the buttons come first, so the sticky AGAIN button never covers them on a short window -->
           <p id="end-save" class="end-save" role="status" aria-live="polite" hidden></p>
-          <button id="btn-boards" class="ghost" type="button" hidden>LEADERBOARDS</button>
+          <div class="end-links">
+            <button id="btn-boards" class="ghost" type="button" hidden>LEADERBOARDS</button>
+            <button id="btn-challenge" class="ghost" type="button" hidden>CHALLENGE A FRIEND</button>
+          </div>
+          <div id="challenge-box" class="challenge-box" hidden>
+            <div class="cb-label">CHALLENGE CODE</div>
+            <div id="challenge-code" class="cb-code"></div>
+            <input id="challenge-link" class="cb-link" readonly aria-label="Challenge link" hidden />
+            <div class="cb-actions">
+              <button id="challenge-copy" class="ghost" type="button">COPY LINK</button>
+              <button id="challenge-play" class="ghost" type="button">PLAY IT NOW</button>
+            </div>
+            <div id="challenge-status" class="cb-status" role="status" aria-live="polite"></div>
+          </div>
+          <div class="stats" id="end-stats"></div>
           <button id="btn-again" class="primary">AGAIN</button>
         </div>
       </section>
