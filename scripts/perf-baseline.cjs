@@ -75,6 +75,8 @@ function stats(frames) {
   });
   const heapTitle = await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
 
+  // the ally models arrive after the title (SPEC 8): wait for them so the tier counts are of the finished scene
+  await page.waitForFunction(() => { const g = window.__chagy.game; return g.squirrelGltf.source === 'glb' && g.pakoAsset.source === 'glb'; }, null, { timeout: 60000 }).catch(() => {});
   await page.click('#btn-start');
   await page.waitForTimeout(2500);
   const tiers = {};
