@@ -22,6 +22,9 @@ import { LevelLine } from './ui/LevelLine';
 import { SettingsStore } from './game/settings';
 import { SettingsUi } from './ui/SettingsUi';
 import { TutorialUi } from './ui/TutorialUi';
+import { ShopUi } from './ui/ShopUi';
+import { settleRun } from './core/meta/progress';
+import { colorOf, itemById, loadoutUpgrade } from './core/meta/shop';
 import { CreditsUi } from './ui/CreditsUi';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
@@ -97,7 +100,10 @@ async function boot(): Promise<void> {
     const boardButtons = ['btn-boards-title', 'btn-boards'].map((id) => document.getElementById(id)).filter((b): b is HTMLElement => !!b);
     const syncBoardButtons = (): void => { for (const b of boardButtons) b.hidden = !ogService.has('leaderboards'); };
     for (const b of boardButtons) b.addEventListener('click', () => boardsUi.open(b));
-    const levelLine = new LevelLine(ogService);
+    // the OpenGame level, when known, also unlocks shop items (the shop works without it)
+    let ogLevel: number | null = null;
+    let shopUi: ShopUi | null = null;
+    const levelLine = new LevelLine(ogService, document.getElementById('title-level'), (l) => { ogLevel = l; shopUi?.refresh(); });
     const refreshLevel = (): void => { void levelLine.refresh(); };
     ogService.onModeChange(() => { syncBoardButtons(); refreshLevel(); });
     // a guest can sign in mid-game and the id can change: read the level again
@@ -130,7 +136,9 @@ async function boot(): Promise<void> {
       challengeUi.runStarted();
       ogService.track('run_start', { mode });
     };
-    game.onRunEnd = ({ runId, mode, challengeCode, cause, score, kills, flow, freed, durationMs, tier, newPersonalBest }) => {
+    // settings and progress are made below; the run-end handler reads them when a run ends
+    let settleMeta: ((r: { won: boolean; kills: number; tier: number; freed: number; missionsDone: number; upgradesPicked: number; score: number; seconds: number }) => [string, string][]) | null = null;
+    game.onRunEnd = ({ runId, mode, challengeCode, cause, score, kills, flow, freed, durationMs, tier, newPersonalBest, missionsDone, upgradesPicked }) => {
       challengeUi.runEnded({ challengeCode });
       ogService.track('run_end', { mode, result: cause, score, duration_ms: durationMs, level: tier });
       // the score goes to the board once; the line on the results screen shows how that went
@@ -140,12 +148,26 @@ async function boot(): Promise<void> {
         // the run is on the board now: read the player's XP again
         if (r.final && (r.state === 'saved' || r.state === 'new-best')) refreshLevel();
       });
+      // coins and the mission board count this run; the rows go on the results screen
+      return settleMeta?.({ won: cause === 'victory', kills, tier, freed, missionsDone, upgradesPicked, score, seconds: durationMs / 1000 }) ?? [];
     };
     // settings: volume, shake, key bindings. Applied at once and saved; storage that refuses only means this visit.
     let storage: Storage | null = null;
     try { storage = window.localStorage; } catch { storage = null; }
     const settings = new SettingsStore(storage);
-    settings.onChange((p) => game.applySettings(p));
+    settings.onChange((p) => {
+      game.applySettings(p);
+      game.setMeta({ trail: colorOf(p.progress, 'trail'), crosshair: colorOf(p.progress, 'crosshair'), loadout: loadoutUpgrade(p.progress) });
+    });
+    settleMeta = (r) => {
+      const s = settleRun(settings.profile.progress, r);
+      settings.update({ progress: s.progress });
+      const rows: [string, string][] = [['COINS EARNED', `+${s.runCoins}`]];
+      for (const c of s.completed) rows.push([`BOARD DONE · ${c.label}`, `+${c.coins}${c.unlock ? ` · ${itemById(c.unlock)?.name ?? ''}` : ''}`]);
+      rows.push(['COINS', s.progress.coins.toLocaleString('en-US')]);
+      return rows;
+    };
+    shopUi = new ShopUi(settings, () => ogLevel);
     const credits = new CreditsUi();
     // first-run tutorial: shown on the first run, skippable, replayable from Settings
     const tutorial = new TutorialUi({
