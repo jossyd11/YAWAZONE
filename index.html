@@ -145,6 +145,7 @@
               <button id="btn-scenic" class="ghost">WATERFALL CAM: ON</button>
               <button id="btn-og" class="ghost" type="button" hidden>YOUR OG: ON</button>
               <button id="btn-music" class="ghost" type="button" hidden>MUSIC</button>
+              <button id="btn-settings" class="ghost" type="button">SETTINGS</button>
               <button id="btn-datasaver" class="ghost">DATA SAVER: OFF</button>
               <button id="btn-fullscreen" class="ghost only-touch" hidden>FULLSCREEN</button>
             </div>
@@ -195,6 +196,7 @@
           <button id="btn-scenic2" class="ghost">WATERFALL CAM: ON</button>
           <button id="btn-og2" class="ghost" type="button" hidden>YOUR OG: ON</button>
           <button id="btn-music2" class="ghost" type="button" hidden>MUSIC</button>
+          <button id="btn-settings2" class="ghost" type="button">SETTINGS</button>
           <button id="btn-datasaver2" class="ghost">DATA SAVER: OFF</button>
           <button id="btn-endrun" class="ghost">END RUN</button>
           <button id="btn-restart" class="ghost">RESTART RUN</button>
@@ -236,6 +238,60 @@
     </div>
     <script type="module" src="/src/main.ts"></script>
       <!-- About / Terms / Privacy, opened over the game so a paused run is kept (src/ui/DocPages.ts) -->
+    <!-- Settings: volume, screen shake, key bindings, tutorial replay, credits (src/ui/SettingsUi.ts) -->
+    <div id="settings-overlay" data-overlay role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="boards-panel settings-panel">
+        <h2 id="settings-title">SETTINGS</h2>
+        <div class="settings-scroll">
+          <section class="set-group" aria-labelledby="set-sound-h">
+            <h3 id="set-sound-h">SOUND</h3>
+            <label class="set-row" for="vol-master"><span>Master</span><input id="vol-master" type="range" min="0" max="100" step="5" /><output id="vol-master-out" for="vol-master"></output></label>
+            <label class="set-row" for="vol-music"><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="5" /><output id="vol-music-out" for="vol-music"></output></label>
+            <label class="set-row" for="vol-sfx"><span>Effects</span><input id="vol-sfx" type="range" min="0" max="100" step="5" /><output id="vol-sfx-out" for="vol-sfx"></output></label>
+          </section>
+          <section class="set-group" aria-labelledby="set-play-h">
+            <h3 id="set-play-h">PLAY</h3>
+            <div class="boards-row">
+              <button id="set-shake" class="ghost" type="button">SCREEN SHAKE: ON</button>
+              <button id="set-tutorial" class="ghost" type="button">REPLAY TUTORIAL</button>
+            </div>
+          </section>
+          <section class="set-group" aria-labelledby="set-keys-h">
+            <h3 id="set-keys-h">KEYS</h3>
+            <div id="set-keys" class="set-keys"></div>
+            <p class="boards-note">Click a key, then press the new one. If it is already used, the two swap. Weapons stay on 1 to 7, and Esc always pauses.</p>
+            <div class="boards-row"><button id="set-keys-reset" class="ghost" type="button">RESET KEYS</button></div>
+          </section>
+        </div>
+        <div id="set-status" class="boards-status" role="status" aria-live="polite"></div>
+        <div class="boards-row"><button id="set-credits" class="ghost" type="button">CREDITS</button></div>
+        <button id="set-close" class="primary" type="button">CLOSE</button>
+      </div>
+    </div>
+    <!-- Credits: what the game is made with, and its licences (src/ui/CreditsUi.ts) -->
+    <div id="credits-overlay" data-overlay role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>
+      <div class="boards-panel settings-panel">
+        <h2 id="credits-title">CREDITS</h2>
+        <div class="settings-scroll credits-body">
+          <h3>THE GAME</h3>
+          <p>YAWAZONE, also called The Chronicle of CHAGY. Built with Kiro.</p>
+          <h3>MODELS</h3>
+          <p>CHAGY, the Castle Tower and the Pumpkin Cottage were made with Meshy AI. The other characters, enemies and the crab vehicle were supplied by the project owner.</p>
+          <h3>SOUND AND MUSIC</h3>
+          <p>All sound effects and music are generated live by the game's own code. When you choose OG Radio, the music is played by OpenGame.</p>
+          <h3>YOUR OG</h3>
+          <p>Your OpenGame character is drawn with code adapted from the OpenGame SDK example (Apache-2.0). Your OG belongs to you and is never saved by this game.</p>
+          <h3>SOFTWARE</h3>
+          <ul>
+            <li>three.js, MIT licence.</li>
+            <li>OpenGame SDK, Apache-2.0.</li>
+            <li>Orbitron and Rajdhani fonts, SIL Open Font License 1.1.</li>
+          </ul>
+          <p class="boards-note">Scores on the leaderboards are reported by the game and are not verified.</p>
+        </div>
+        <button id="credits-close" class="primary" type="button">CLOSE</button>
+      </div>
+    </div>
     <!-- Music: the soundtrack choice and OG Radio's picker (src/ui/MusicUi.ts). Shown only where OpenGame offers the radio. -->
     <div id="music-overlay" data-overlay role="dialog" aria-modal="true" aria-labelledby="music-title" hidden>
       <div class="boards-panel music-panel">

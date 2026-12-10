@@ -1,6 +1,6 @@
 import type { WeaponId } from '../core/weapons';
 import { ECHO_DELAY } from '../core/echoEvents';
-import { masterTarget, musicGateTarget } from '../core/audio/masterGain';
+import { MUSIC_BASE, SFX_BASE, busLevel, masterTarget, musicGateTarget } from '../core/audio/masterGain';
 import { WaterAudio } from './waterAudio';
 
 type Ctx = AudioContext;
@@ -18,6 +18,8 @@ export class AudioEngine {
   /** After the music bus, so the engine's own ducking (which writes the bus gain) cannot undo it. */
   private musicGate: GainNode | null = null;
   private musicSuppressed = false;
+  /** The player's volume setting (multipliers, 0 to 1). 1 is the game's own mix. */
+  private levels = { master: 1, music: 1, sfx: 1 };
   private echoSend!: GainNode;
   private noiseBuf!: AudioBuffer;
   private droneFilter!: BiquadFilterNode;
@@ -64,7 +66,7 @@ export class AudioEngine {
     this.ctx = ctx;
 
     this.master = ctx.createGain();
-    this.master.gain.value = masterTarget(this.muted, this.hostMuted);
+    this.master.gain.value = busLevel(masterTarget(this.muted, this.hostMuted), this.levels.master);
     const comp = ctx.createDynamicsCompressor();
     // inside a time rift the whole mix goes underwater
     this.riftFilter = ctx.createBiquadFilter();
@@ -74,10 +76,10 @@ export class AudioEngine {
     this.master.connect(comp).connect(this.riftFilter).connect(ctx.destination);
 
     this.sfx = ctx.createGain();
-    this.sfx.gain.value = 0.8;
+    this.sfx.gain.value = busLevel(SFX_BASE, this.levels.sfx);
     this.sfx.connect(this.master);
     this.music = ctx.createGain();
-    this.music.gain.value = 0.5;
+    this.music.gain.value = busLevel(MUSIC_BASE, this.levels.music);
     this.musicGate = ctx.createGain();
     this.musicGate.gain.value = musicGateTarget(this.musicSuppressed);
     this.music.connect(this.musicGate).connect(this.master);
@@ -113,6 +115,16 @@ export class AudioEngine {
     this.applyMaster();
   }
 
+  /** The player's volume setting. Applied at once, and kept for the buses created later. */
+  setLevels(l: { master: number; music: number; sfx: number }): void {
+    this.levels = { master: l.master, music: l.music, sfx: l.sfx };
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.applyMaster();
+    this.sfx.gain.setTargetAtTime(busLevel(SFX_BASE, this.levels.sfx), t, 0.05);
+    this.music.gain.setTargetAtTime(busLevel(MUSIC_BASE, this.levels.music), t, 0.05);
+  }
+
   /** The OpenGame page's own mute button. Never saved; the player's setting comes back when it clears. */
   /**
    * Silences the game's own music (not its sound effects) while OG Radio plays instead. Nothing is saved.
@@ -129,7 +141,7 @@ export class AudioEngine {
   }
 
   private applyMaster(): void {
-    if (this.ctx) this.master.gain.setTargetAtTime(masterTarget(this.muted, this.hostMuted), this.ctx.currentTime, 0.05);
+    if (this.ctx) this.master.gain.setTargetAtTime(busLevel(masterTarget(this.muted, this.hostMuted), this.levels.master), this.ctx.currentTime, 0.05);
   }
 
   private startDrone(): void {
@@ -592,8 +604,8 @@ export class AudioEngine {
     if (!ctx || ctx.currentTime < this.duckUntil - secs * 0.5) return;
     this.duckUntil = ctx.currentTime + secs;
     this.music.gain.cancelScheduledValues(ctx.currentTime);
-    this.music.gain.setTargetAtTime(0.5 * (1 - depth), ctx.currentTime, 0.02);
-    this.music.gain.setTargetAtTime(0.5, ctx.currentTime + secs * 0.6, 0.35);
+    this.music.gain.setTargetAtTime(busLevel(MUSIC_BASE, this.levels.music) * (1 - depth), ctx.currentTime, 0.02);
+    this.music.gain.setTargetAtTime(busLevel(MUSIC_BASE, this.levels.music), ctx.currentTime + secs * 0.6, 0.35);
   }
 
   /** The hover-buggy's engine: a whine that climbs with speed, with a growl under it. */

@@ -79,6 +79,7 @@ import { SocialFeature } from './social/SocialFeature';
 import { SocialUi } from './social/SocialUi';
 import { scaledCount, type DailyChallenge, type EndCause, type RunSetup } from '../core/social';
 import type { RunMode } from '../core/leaderboard/boards';
+import { shakeEnabled, type Profile } from '../core/profile/profile';
 import { FALLS_AUDIO, fallsMix, waterAt, waterLayout, type FallsMix, type Listener, type WaterLayout } from '../core/water';
 import { distanceToFootprint, FOOTPRINTS } from '../core/vehicles/footprint';
 import { SHOT, burnAlong, easeAim, shotSlope as solveSlope, traceShot, type ShotTrace, type ShotWorld } from '../core/combat/aimSolve';
@@ -645,6 +646,8 @@ export class Game {
   private debugCloseupYaw = 0.52;
   /** True when the OS asks for reduced motion: camera shake is disabled (requirement G7). */
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** The player's screen-shake choice: null follows the operating system's reduced-motion setting. */
+  private shakeSetting: boolean | null = null;
   private fpsT = 0;
   private fpsN = 0;
   private fpsChecks = 0;
@@ -880,6 +883,13 @@ export class Game {
   /** OG Radio is playing and the player chose it: silence the game's own music (not its sound effects). */
   setMusicSuppressed(on: boolean): void {
     this.audio.setMusicSuppressed(on);
+  }
+
+  /** The player's saved settings: key bindings, volume and screen shake. Called at start and on every change. */
+  applySettings(p: Pick<Profile, 'keys' | 'volume' | 'shake'>): void {
+    this.input.setBindings(p.keys);
+    this.audio.setLevels(p.volume);
+    this.shakeSetting = p.shake;
   }
 
   /** A friend's invite code: the title's start button plays that challenge. Pass null to clear it. */
@@ -5067,7 +5077,7 @@ export class Game {
     const lb = this.moments.letterbox();
     if (this.letterboxEl) this.letterboxEl.style.setProperty('--lb', lb.toFixed(3));
     document.body.classList.toggle('diving', mo?.kind === 'dive' && !this.reducedMotion);
-    const shake = this.reducedMotion ? 0 : this.shakeAmt * 0.45 + (stage >= 3 ? 0.04 : 0);
+    const shake = !shakeEnabled({ shake: this.shakeSetting }, this.reducedMotion) ? 0 : this.shakeAmt * 0.45 + (stage >= 3 ? 0.04 : 0);
     const orbit = orbitOffset(title ? 0 : this.cam.yaw + ask.orbit, CAMERA_BASE.oz * this.camZoom * lerp(1, 0.85, this.cine));
     let ox = orbit.x;
     let oz = orbit.z;

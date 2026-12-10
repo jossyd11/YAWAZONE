@@ -19,6 +19,9 @@ import { createRunSubmitter } from './platform/runSubmitter';
 import { RunSaveStatus } from './ui/RunSaveStatus';
 import { LeaderboardUi } from './ui/LeaderboardUi';
 import { LevelLine } from './ui/LevelLine';
+import { SettingsStore } from './game/settings';
+import { SettingsUi } from './ui/SettingsUi';
+import { CreditsUi } from './ui/CreditsUi';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const loading = document.getElementById('loading')!;
@@ -138,6 +141,13 @@ async function boot(): Promise<void> {
         if (r.final && (r.state === 'saved' || r.state === 'new-best')) refreshLevel();
       });
     };
+    // settings: volume, shake, key bindings. Applied at once and saved; storage that refuses only means this visit.
+    let storage: Storage | null = null;
+    try { storage = window.localStorage; } catch { storage = null; }
+    const settings = new SettingsStore(storage);
+    settings.onChange((p) => game.applySettings(p));
+    const credits = new CreditsUi();
+    new SettingsUi(settings, { replayTutorial: () => {}, openCredits: () => credits.open() });
     game.setReady();
     // back button, backgrounding, WebGL context loss and the platform flag
     const shell = new PlatformShell(game.shellHooks(), canvas);
