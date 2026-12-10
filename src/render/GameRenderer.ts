@@ -39,14 +39,27 @@ export class GameRenderer {
     this.quality = q;
     const cfg = QUALITY_TIERS[q];
     this.renderer.shadowMap.enabled = cfg.shadowMapSize > 0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, cfg.pixelRatioCap, this.maxPixelRatio));
+    this.renderer.setPixelRatio(this.wantedPixelRatio());
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
       else if (m) m.needsUpdate = true;
     });
     this.buildComposer();
-    this.resize();
+    this.resize(true);
+  }
+
+  /** The device pixel ratio the current tier allows. */
+  private wantedPixelRatio(): number {
+    return Math.min(window.devicePixelRatio, QUALITY_TIERS[this.quality].pixelRatioCap, this.maxPixelRatio);
+  }
+
+  /** Reads the device pixel ratio again (browser zoom, or a move to another screen). Returns true if it changed. */
+  refreshPixelRatio(): boolean {
+    const want = this.wantedPixelRatio();
+    if (want === this.renderer.getPixelRatio()) return false;
+    this.renderer.setPixelRatio(want);
+    return true;
   }
 
   private buildComposer(): void {
@@ -83,9 +96,17 @@ export class GameRenderer {
     this.composer.addPass(new OutputPass());
   }
 
-  resize(): void {
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
+  private sized = { w: 0, h: 0, pr: 0 };
+
+  /** Resizes the canvas and the render targets. Does nothing when the size and pixel ratio are unchanged (unless `force`). */
+  resize(force = false): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pr = this.renderer.getPixelRatio();
+    if (!force && w === this.sized.w && h === this.sized.h && pr === this.sized.pr) return;
+    this.sized = { w, h, pr };
+    this.width = w;
+    this.height = h;
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();

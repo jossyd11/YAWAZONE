@@ -35,6 +35,10 @@ export interface QualityTierConfig {
   /** Time rifts: depth-softened edges (needs the scene's depth), real lensing of the scene
    *  behind them, one shared point light, a screen ripple on open, and debris and arcs. */
   rift: { soft: boolean; lens: boolean; light: boolean; ripple: boolean; debris: boolean };
+  /** Hard ceilings per tier. `particles` and `decals` size the rings that `Fx` and `Decals` write into (the oldest is
+   *  overwritten), `bullets` is the most shots alive at once (the oldest is dropped), and `drawCalls` is the budget a
+   *  frame of the title scene is checked against by `scripts/perf-probe.cjs` (it is measured, not enforced at run time). */
+  caps: { particles: number; decals: number; bullets: number; drawCalls: number };
 }
 
 export interface WaterTier {
@@ -63,15 +67,18 @@ export const QUALITY_TIERS: Record<Quality, QualityTierConfig> = {
   high: { pixelRatioCap: 2, shadowMapSize: 2048, trees: 'high', grassBlades: 30000, fxDensity: 1, bloom: true, squad: 'high', modelLod: 0, landmarkNear: 70, landmarkFar: 200,
     water: { shells: 3, fallsRows: 48, fallsCols: 18, falls: 260, player: 96, foam: 96, mist: 36, fallsRate: 95, poolSegments: 72, displace: true, refraction: 'screen', ripples: 16 },
     fire: { flames: 160, sparks: 192, smoke: 48 },
-    rift: { soft: true, lens: true, light: true, ripple: true, debris: true } },
+    rift: { soft: true, lens: true, light: true, ripple: true, debris: true },
+    caps: { particles: 2600, decals: 700, bullets: 240, drawCalls: 190 } },
   medium: { pixelRatioCap: 1.5, shadowMapSize: 1024, trees: 'medium', grassBlades: 12000, fxDensity: 0.75, bloom: true, squad: 'medium', modelLod: 1, landmarkNear: 36, landmarkFar: 135,
     water: { shells: 3, fallsRows: 40, fallsCols: 14, falls: 140, player: 64, foam: 56, mist: 20, fallsRate: 55, poolSegments: 40, displace: true, refraction: 'bed', ripples: 12 },
     fire: { flames: 96, sparks: 96, smoke: 0 },
-    rift: { soft: true, lens: false, light: false, ripple: false, debris: true } },
+    rift: { soft: true, lens: false, light: false, ripple: false, debris: true },
+    caps: { particles: 1800, decals: 500, bullets: 160, drawCalls: 180 } },
   low: { pixelRatioCap: 1, shadowMapSize: 0, trees: 'low', grassBlades: 4000, fxDensity: 0.5, bloom: false, squad: 'low', modelLod: 1, landmarkNear: 0, landmarkFar: 90,
     water: { shells: 1, fallsRows: 30, fallsCols: 10, falls: 48, player: 24, foam: 20, mist: 0, fallsRate: 22, poolSegments: 20, displace: false, refraction: 'none', ripples: 6 },
     fire: { flames: 0, sparks: 0, smoke: 0 },
-    rift: { soft: false, lens: false, light: false, ripple: false, debris: false } },
+    rift: { soft: false, lens: false, light: false, ripple: false, debris: false },
+    caps: { particles: 1000, decals: 300, bullets: 100, drawCalls: 140 } },
 };
 
 /** Bloom settings from the quality bar: threshold 0.85, strength 0.6. */
