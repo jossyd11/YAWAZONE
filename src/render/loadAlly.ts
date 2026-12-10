@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { ALLY_MODELS, type AllyModelId } from './ally/allyModelConfig';
 import { buildFallbackAlly } from './ally/allyFallback';
 import { CHAGY_HEIGHT } from './chagy';
+import { loadProgress } from '../core/perf/loadProgress';
 
 /**
  * Loads an ally model once, caches it, and never rejects: a missing or broken GLB resolves to a
@@ -27,9 +28,11 @@ function getLoader(): GLTFLoader {
   return loader;
 }
 
-function fallback(id: AllyModelId): AllyAsset {
+/** The procedural stand-in for an ally model that has not arrived (or never will). */
+export function placeholderAlly(id: AllyModelId): AllyAsset {
   return { id, scene: buildFallbackAlly(id, ALLY_MODELS[id].bulk), animations: [], source: 'fallback' };
 }
+const fallback = placeholderAlly;
 
 async function load(id: AllyModelId): Promise<AllyAsset> {
   const cfg = ALLY_MODELS[id];
@@ -39,7 +42,8 @@ async function load(id: AllyModelId): Promise<AllyAsset> {
     return fallback(id);
   }
   try {
-    const gltf = await getLoader().loadAsync(cfg.url);
+    loadProgress.begin(`ally:${id}`);
+    const gltf = await getLoader().loadAsync(cfg.url, (e) => loadProgress.update(`ally:${id}`, e.loaded, e.lengthComputable ? e.total : 0)).finally(() => loadProgress.done(`ally:${id}`));
     return { id, scene: gltf.scene, animations: gltf.animations, source: 'glb' };
   } catch (err) {
     console.error(`[allies] failed to load ${id} model; using the procedural placeholder`, err);

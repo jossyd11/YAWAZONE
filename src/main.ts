@@ -3,7 +3,8 @@ import '@fontsource/orbitron/latin-900.css';
 import '@fontsource/rajdhani/latin-500.css';
 import '@fontsource/rajdhani/latin-600.css';
 import './style.css';
-import { DefaultLoadingManager } from 'three';
+import { loadProgress } from './core/perf/loadProgress';
+import { barPercent } from './core/perf/loadBar';
 import { Game } from './game/Game';
 import { FpsMeter } from './ui/FpsMeter';
 import { PlatformShell } from './game/platformShell';
@@ -54,21 +55,30 @@ function nextPaint(): Promise<void> {
   });
 }
 
-/** Shows how many files have arrived (every GLTFLoader uses the default manager, which also counts embedded textures). */
-function trackProgress(): () => void {
+/**
+ * The loading bar. It follows the bytes of the files the title waits for (CHAGY, the squirrel, the first enemy models),
+ * never moves backwards, and is at 90% while the world is built and 100% when the title is playable.
+ * `stage('building')` and `finish()` set the last two steps.
+ */
+function trackProgress(): { stage: () => void; finish: () => void; stop: () => void } {
   const t0 = performance.now();
-  let line = 'Rewinding the lab…';
+  const bar = document.getElementById('loading-bar');
+  const fill = document.getElementById('loading-fill');
+  let phase: 'downloading' | 'building' | 'done' = 'downloading';
   const show = (): void => {
-    loadingText.textContent = performance.now() - t0 > SLOW_HINT_MS ? `${line} Slow connection, still loading.` : line;
+    const pct = barPercent(phase, loadProgress.fraction());
+    if (fill) fill.style.width = `${pct}%`;
+    bar?.setAttribute('aria-valuenow', String(pct));
+    const slow = performance.now() - t0 > SLOW_HINT_MS && phase === 'downloading' ? ' Slow connection, still loading.' : '';
+    loadingText.textContent = phase === 'building' ? 'Building the world…' : `Rewinding the lab… ${pct}%${slow}`;
   };
-  DefaultLoadingManager.onProgress = (_url, loaded, total) => {
-    line = `Rewinding the lab… files ${loaded}/${total}`;
-    show();
-  };
-  const timer = setInterval(show, 1000);
-  return () => {
-    clearInterval(timer);
-    DefaultLoadingManager.onProgress = () => {};
+  const off = loadProgress.onChange(show);
+  const timer = setInterval(show, 1000); // the slow-connection note
+  show();
+  return {
+    stage: () => { phase = 'building'; show(); },
+    finish: () => { phase = 'done'; show(); },
+    stop: () => { clearInterval(timer); off(); },
   };
 }
 
@@ -83,13 +93,14 @@ async function boot(): Promise<void> {
     document.getElementById('nowebgl')!.hidden = false;
     return;
   }
-  const stopProgress = trackProgress();
+  const progress = trackProgress();
+  let background: (() => void) | null = null;
   try {
     const game = await Game.create(canvas, async () => {
-      stopProgress();
-      loadingText.textContent = 'Building the world…';
+      progress.stage();
       await nextPaint();
     });
+    background = () => game.startBackgroundLoads();
     // the OpenGame page's mute and pause. Both replay the current state when registered.
     ogService.onHostMute((muted) => game.setHostMuted(muted));
     ogService.onHostPause((paused) => { if (paused) game.pauseForHost(); });
@@ -210,14 +221,16 @@ async function boot(): Promise<void> {
       (window as unknown as { __chagyPerf: () => unknown }).__chagyPerf = () => meter.snapshot();
     }
   } catch (err) {
-    stopProgress();
+    progress.stop();
     console.error(err);
     loadingText.textContent = 'Failed to load. Reload the page to retry.';
     return;
   }
+  progress.finish();
+  progress.stop();
   loading.classList.add('done');
-  // the title scene is up and the start button works: tell OpenGame the game is playable (sent once)
-  void nextPaint().then(() => ogService.ready());
+  // the title scene is up and the start button works: tell OpenGame the game is playable (sent once), then fetch what the title did not need
+  void nextPaint().then(() => { ogService.ready(); background?.(); });
 }
 
 void boot();

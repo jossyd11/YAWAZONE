@@ -39,7 +39,7 @@ import { Minimap } from '../ui/Minimap';
 import { Fx } from '../render/fx';
 import { Character, RIDE_STRIKE_TIME, loadChagy } from '../render/chagy';
 import { SquirrelActor, loadSquirrel } from '../render/SquirrelActor';
-import { loadAllyAsset, loadAllyAssetWithin, type AllyAsset } from '../render/loadAlly';
+import { loadAllyAsset, placeholderAlly, type AllyAsset } from '../render/loadAlly';
 import { PakoActor, STASIS_DOME_RADIUS, createPako } from '../render/ally/PakoActor';
 import { PakoRide } from './allies/PakoRide';
 import { StasisBubble } from '../core/rift/stasisBubble';
@@ -108,8 +108,6 @@ import {
 } from './constants';
 
 const PIZZAS_PER_RUN = 6;
-/** How much longer than CHAGY the loading screen waits for the ally models before using their placeholders (ms). */
-const ALLY_WAIT_MS = 15_000;
 /** Longest it waits for the enemy meshes; they keep loading in the background after this (ms). */
 const ENEMY_WAIT_MS = 8_000;
 /** How far CHAGY's seated pelvis hangs below his root, so the root height that puts him on the cushion is seat - this. */
@@ -304,29 +302,20 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 
 export class Game {
   /**
-   * Loads what the title screen needs, then builds the world. Only CHAGY's model is required:
-   * allies fall back to their procedural placeholder if they are still downloading
-   * `ALLY_WAIT_MS` after CHAGY has arrived, and the enemy meshes keep loading in the background after `ENEMY_WAIT_MS`
-   * (spawns use the procedural stand-in until they arrive), so a slow connection cannot hold
-   * the loading screen forever. `onStage` reports when the downloads are done and the
-   * (synchronous) world build is about to start.
+   * Loads what the title screen needs, then builds the world. Only CHAGY's model is required. The ally models (the
+   * squirrel and PAKO, 2.2 MB together) are fetched after the title is playable (`startBackgroundLoads`), with a
+   * procedural stand-in until they arrive; the enemy meshes are awaited for up to `ENEMY_WAIT_MS` and keep loading
+   * after that (spawns use the stand-in meanwhile), so a slow connection cannot hold the loading screen forever.
+   * `onStage` reports when the downloads are done and the (synchronous) world build is about to start.
    */
   static async create(canvas: HTMLCanvasElement, onStage?: (stage: 'building') => Promise<void> | void): Promise<Game> {
     // load the GLB enemies for the tier this device will most likely pick, so the first spawn is already textured
     const hints = readDeviceHints();
     const stored = tierForPref(parsePref(STORE.get('quality', '')), hints, dataSaverOn(STORE.get('datasaver', ''), hints));
     const enemies = Promise.race([preloadEnemyGlbs(QUALITY_TIERS[stored].modelLod), new Promise<void>((r) => setTimeout(r, ENEMY_WAIT_MS))]);
-    // the allies (2 MB together) download alongside CHAGY (3.8 MB, required). A fixed timer would
-    // give up on them on a slow connection while CHAGY is still arriving and leave the
-    // placeholders in for the whole session, so their clock starts once CHAGY is in
-    const chagy = loadChagy();
-    const ally = (id: 'squirrel' | 'pako') => {
-      void loadAllyAsset(id); // start now (cached), only the waiting is deferred
-      return chagy.then(() => loadAllyAssetWithin(id, ALLY_WAIT_MS));
-    };
-    const [gltf, squirrelGltf, pakoAsset] = await Promise.all([chagy, ally('squirrel'), ally('pako'), enemies]);
+    const [gltf] = await Promise.all([loadChagy(), enemies]);
     await onStage?.('building');
-    return new Game(canvas, gltf, squirrelGltf, pakoAsset);
+    return new Game(canvas, gltf, placeholderAlly('squirrel'), placeholderAlly('pako'));
   }
 
   // ---- systems ----
@@ -675,7 +664,7 @@ export class Game {
   private readonly hostileBulletGeo = new THREE.OctahedronGeometry(0.34, 0);
   private readonly bulletMats = new Map<string, THREE.MeshBasicMaterial>();
 
-  private constructor(canvas: HTMLCanvasElement, gltf: GLTF, private readonly squirrelGltf: AllyAsset, private readonly pakoAsset: AllyAsset) {
+  private constructor(canvas: HTMLCanvasElement, gltf: GLTF, private squirrelGltf: AllyAsset, private pakoAsset: AllyAsset) {
     this.gr = new GameRenderer(canvas);
     this.stage = new Stage(this.gr.scene, this.layout);
     this.skyEnv = new SkyEnv(this.gr.renderer, this.gr.scene);
@@ -1016,6 +1005,26 @@ export class Game {
   /** The host page asked the game to pause. A run in progress pauses and stays paused until the player resumes. */
   pauseForHost(): void {
     this.pause();
+  }
+
+  /** Called once the title is on screen and playable: fetches the ally models (the squirrel first, then PAKO) without holding anything up. */
+  startBackgroundLoads(): void {
+    void loadAllyAsset('squirrel').then((a) => { this.squirrelGltf = a; this.refreshTitleSquirrel(); return loadAllyAsset('pako'); }).then((a) => { this.pakoAsset = a; });
+  }
+
+  /** The caged squirrel on the title was built from the stand-in: build it again from the real model. */
+  private refreshTitleSquirrel(): void {
+    const s = this.titleScene;
+    if (!s || s.freedThisCycle || this.squirrelGltf.source !== 'glb') return;
+    const old = s.captive;
+    const { x, z } = old.root.position;
+    this.gr.scene.remove(old.root);
+    old.dispose();
+    const captive = new SquirrelActor(this.squirrelGltf, SQUIRREL_VARIANTS.rookie);
+    captive.setCaptive(true);
+    captive.place(x, z, 0);
+    this.gr.scene.add(captive.root);
+    s.captive = captive;
   }
 
   setReady(): void {
