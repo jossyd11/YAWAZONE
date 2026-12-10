@@ -9,3 +9,8 @@ export const MASTER_LEVEL = 0.7;
 export function masterTarget(playerMuted: boolean, hostMuted: boolean): number {
   return playerMuted || hostMuted ? 0 : MASTER_LEVEL;
 }
+
+/** The gate after the music bus: closed while OG Radio is playing and the player chose it. Sound effects bypass it. */
+export function musicGateTarget(suppressed: boolean): number {
+  return suppressed ? 0 : 1;
+}

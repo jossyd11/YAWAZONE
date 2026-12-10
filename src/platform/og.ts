@@ -4,8 +4,11 @@
  */
 import { og } from '@opengamehq/sdk';
 import { portraitUrl, readAvatar, watchAvatar, type Avatar } from '@opengamehq/sdk/avatar';
+import { radio } from '@opengamehq/sdk/radio';
 import manifest from '../../opengame.json';
 import { createOgService, type SdkLike } from './ogService';
+import { createRadioService, type RadioLike, type RadioService } from './radioService';
+import { RADIO_THEME } from '../core/radio/radioRules';
 
 const sdk: SdkLike = og;
 
@@ -40,4 +43,20 @@ export function ogPortraitUrl(avatar: OgAvatar | null | undefined, size: Portrai
 /** Reads a recipe pair into parts. For checks and the debug hook only: the game gets its OG from `watchPlayerAvatar`. */
 export function parseAvatar(recipe: { look?: string; character?: string } | null | undefined): OgAvatar | null {
   return readAvatar(recipe as never);
+}
+
+export type { RadioService, RadioView } from './radioService';
+
+/**
+ * OG Radio for the game. The OpenGame page plays the music; outside OpenGame (`opengame dev`, offline, any other
+ * host) the radio is unavailable and the service says so. Pass another source only to test.
+ * Saves one thing: the player's soundtrack choice.
+ */
+export function createGameRadio(source: RadioLike = radio): RadioService {
+  return createRadioService(source, { storage: typeof localStorage === 'undefined' ? null : localStorage });
+}
+
+/** Check hook for `?debug` only: draws the SDK's real picker, which outside OpenGame shows its unavailable state. */
+export function mountPickerForCheck(element: HTMLElement): { destroy(): void } {
+  return radio.mountPicker(element, { theme: RADIO_THEME, title: 'Music' });
 }

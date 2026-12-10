@@ -9,7 +9,8 @@ import { FpsMeter } from './ui/FpsMeter';
 import { PlatformShell } from './game/platformShell';
 import { registerServiceWorker } from './game/serviceWorker';
 import { DocPages } from './ui/DocPages';
-import { ogPortraitUrl, ogService, parseAvatar, watchPlayerAvatar } from './platform/og';
+import { createGameRadio, mountPickerForCheck, ogPortraitUrl, ogService, parseAvatar, watchPlayerAvatar } from './platform/og';
+import { MusicUi } from './ui/MusicUi';
 import { OgPortraits } from './ui/OgPortrait';
 import { OgCompanion } from './render/og/OgCompanion';
 import { OgToggle } from './ui/OgToggle';
@@ -108,6 +109,13 @@ async function boot(): Promise<void> {
       portraits.set(avatar);
       void companion.setAvatar(avatar);
     });
+    // OG Radio: the OpenGame page plays it, so it exists only on OpenGame. It never starts by itself.
+    // `?debug` can supply a stand-in radio (window.__ogRadioStub) to check this wiring where there is no OpenGame page.
+    const stub = new URLSearchParams(location.search).has('debug') ? (window as unknown as { __ogRadioStub?: Parameters<typeof createGameRadio>[0] }).__ogRadioStub : undefined;
+    const radioService = createGameRadio(stub);
+    const musicUi = new MusicUi(radioService, (on) => game.setMusicSuppressed(on));
+    // the page's own mute button: the radio is not asked to play while muted; offer Play again afterwards
+    ogService.onHostMute((muted) => radioService.hostMuted(muted));
     const saveStatus = new RunSaveStatus();
     const submitter = createRunSubmitter(ogService);
     game.onRunStart = ({ mode }) => {
@@ -135,6 +143,9 @@ async function boot(): Promise<void> {
         ...game.debugApi(),
         og: ogService,
         companion,
+        radio: radioService,
+        mountRealPicker: mountPickerForCheck,
+        music: musicUi,
         // check hook: draw any recipe as the companion (kept in memory, never saved)
         showOgRecipe: (look: string, character?: string) => companion.setAvatar(parseAvatar({ look, character })),
         parseOgRecipe: (look: string, character?: string) => parseAvatar({ look, character }),

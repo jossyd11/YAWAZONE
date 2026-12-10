@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MASTER_LEVEL, masterTarget } from '../src/core/audio/masterGain';
+import { MASTER_LEVEL, masterTarget, musicGateTarget } from '../src/core/audio/masterGain';
 
 describe('masterTarget', () => {
   it('is the normal level only when neither the player nor the host page has muted', () => {
@@ -19,5 +19,12 @@ describe('masterTarget', () => {
     expect(masterTarget(false, false)).toBe(MASTER_LEVEL);
     // player has the sound off: host unmute must NOT turn it on
     expect(masterTarget(true, false)).toBe(0);
+  });
+});
+
+describe('musicGateTarget (R6)', () => {
+  it('is closed only while the music is suppressed', () => {
+    expect(musicGateTarget(true)).toBe(0);
+    expect(musicGateTarget(false)).toBe(1);
   });
 });

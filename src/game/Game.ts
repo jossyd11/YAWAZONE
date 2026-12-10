@@ -872,6 +872,11 @@ export class Game {
     return this.gr.scene;
   }
 
+  /** OG Radio is playing and the player chose it: silence the game's own music (not its sound effects). */
+  setMusicSuppressed(on: boolean): void {
+    this.audio.setMusicSuppressed(on);
+  }
+
   /** The host page's mute button. Does not touch the player's saved sound setting. */
   setHostMuted(muted: boolean): void {
     this.audio.setHostMuted(muted);

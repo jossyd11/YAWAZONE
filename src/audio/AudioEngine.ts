@@ -1,6 +1,6 @@
 import type { WeaponId } from '../core/weapons';
 import { ECHO_DELAY } from '../core/echoEvents';
-import { masterTarget } from '../core/audio/masterGain';
+import { masterTarget, musicGateTarget } from '../core/audio/masterGain';
 import { WaterAudio } from './waterAudio';
 
 type Ctx = AudioContext;
@@ -15,6 +15,9 @@ export class AudioEngine {
   private master!: GainNode;
   private sfx!: GainNode;
   private music!: GainNode;
+  /** After the music bus, so the engine's own ducking (which writes the bus gain) cannot undo it. */
+  private musicGate: GainNode | null = null;
+  private musicSuppressed = false;
   private echoSend!: GainNode;
   private noiseBuf!: AudioBuffer;
   private droneFilter!: BiquadFilterNode;
@@ -75,7 +78,9 @@ export class AudioEngine {
     this.sfx.connect(this.master);
     this.music = ctx.createGain();
     this.music.gain.value = 0.5;
-    this.music.connect(this.master);
+    this.musicGate = ctx.createGain();
+    this.musicGate.gain.value = musicGateTarget(this.musicSuppressed);
+    this.music.connect(this.musicGate).connect(this.master);
 
     // The echo bus: 0.5 s delay with feedback and a darkening filter.
     const delay = ctx.createDelay(1.5);
@@ -109,6 +114,15 @@ export class AudioEngine {
   }
 
   /** The OpenGame page's own mute button. Never saved; the player's setting comes back when it clears. */
+  /**
+   * Silences the game's own music (not its sound effects) while OG Radio plays instead. Nothing is saved.
+   * Takes effect when the audio context exists, and is applied as soon as it is created.
+   */
+  setMusicSuppressed(on: boolean): void {
+    this.musicSuppressed = on;
+    if (this.ctx && this.musicGate) this.musicGate.gain.setTargetAtTime(musicGateTarget(on), this.ctx.currentTime, 0.25);
+  }
+
   setHostMuted(m: boolean): void {
     this.hostMuted = m;
     this.applyMaster();
