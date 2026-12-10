@@ -486,6 +486,15 @@ body.touch #og-hud { top: calc(10px + var(--sa-t)); left: calc(18px + var(--sa-l
 #og-end { position: absolute; top: 14px; left: 14px; }
 .boards-table td.name img { width: 64px; height: 64px; image-rendering: pixelated; vertical-align: middle; margin-right: 10px; }
 .boards-table td.name img[hidden] { display: none; }
+/* music and OG Radio */
+#music-overlay { position: fixed; inset: 0; z-index: 77; display: grid; place-items: center; background: rgba(5,7,13,0.96); padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
+#music-overlay[hidden] { display: none; }
+.music-panel { width: min(760px, 96vw); }
+.music-picker { flex: 0 0 auto; height: 340px; min-height: 200px; max-height: 46vh; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }
+.music-picker:empty { display: none; }
+#radio-again { position: fixed; left: 50%; bottom: calc(96px + var(--sa-b)); transform: translateX(-50%); z-index: 9; font-size: 13px; padding: 10px 22px; pointer-events: auto; }
+.radio-now { position: fixed; right: calc(14px + var(--sa-r)); bottom: calc(10px + var(--sa-b)); z-index: 6; max-width: 44ch; font-family: var(--font-display); font-size: 10px; letter-spacing: 0.14em; color: var(--dim); text-align: right; pointer-events: none; }
+.radio-now::before { content: '\266a  '; color: var(--teal); }
 /* leaderboards */
 #boards-overlay { position: fixed; inset: 0; z-index: 76; display: grid; place-items: center; background: rgba(5,7,13,0.96); padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
 #boards-overlay[hidden] { display: none; }

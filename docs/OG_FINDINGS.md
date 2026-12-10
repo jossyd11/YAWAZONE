@@ -64,3 +64,7 @@ Final bundle: 43 files, 13,399,937 bytes.
 Final bundle: 44 files, 13,567,662 bytes.
 
 Own findings fixed along the way (not platform findings): the isolation test caught a type-only SDK import in `ogModel.d.ts` (now routed through `og.ts`); the forbidden scan flagged a shirt-style id in the OG spec data (a garment name, not a payment provider), and that single file is now exempt from the payments rule only, with the reason in `scripts/forbidden-scan.mjs` (a payment word anywhere else in the folder still fails; tested).
+
+## Runs 25 to 32: SPEC 5, 2026-12-10
+
+`opengame check . --build` ran after each SPEC 5 change set. Every run exited 0 with the same three heuristic findings and nothing new, including after the SDK's radio client and picker entered the build. The `ice-server` evidence moves with the chunk hash and still points at `r.present.stun`. No `fault: platform` finding. Final bundle: 44 files, 13,594,059 bytes.

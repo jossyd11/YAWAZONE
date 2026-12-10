@@ -131,3 +131,14 @@ Same method (`gzip -c` on the built files). SPEC 3 added the leaderboard code an
 | `dist/` files / bytes (per `opengame check`) | 43 / 13,384,068 | 44 / 13,567,662 | +1 file, +183,594 B |
 
 The OG model chunk is not referenced from `index.html` and not preloaded. A guest never downloads it (checked in a browser: no request for it). Initial JS is about 405 kB gzip against the project's 250 kB budget (SPEC 8).
+
+### SPEC 5: OG Radio (2026-12-10)
+
+The SDK's radio client and its picker (which draws in a shadow root) are in the main chunk, plus the game's radio service and Music screen. They are in the main chunk because the radio must be able to appear as soon as the page offers it.
+
+| Measure | After SPEC 4 | After SPEC 5 | Change |
+|---|---|---|---|
+| `index-*.js` gzip | 222,408 B | 230288 B | +7880 B |
+| Initial JS gzip (main + three) | 404,823 B | 412703 B | +7880 B |
+
+Initial JS is now about 412 kB gzip against the project's 250 kB budget (SPEC 8). Moving the radio code behind a dynamic import (loaded only when the page offers the radio) is a cheap win to take then.

@@ -143,6 +143,7 @@
               <button id="btn-flash" class="ghost">LIGHTNING: FULL</button>
               <button id="btn-scenic" class="ghost">WATERFALL CAM: ON</button>
               <button id="btn-og" class="ghost" type="button" hidden>YOUR OG: ON</button>
+              <button id="btn-music" class="ghost" type="button" hidden>MUSIC</button>
               <button id="btn-datasaver" class="ghost">DATA SAVER: OFF</button>
               <button id="btn-fullscreen" class="ghost only-touch" hidden>FULLSCREEN</button>
             </div>
@@ -192,6 +193,7 @@
           <button id="btn-flash2" class="ghost">LIGHTNING: FULL</button>
           <button id="btn-scenic2" class="ghost">WATERFALL CAM: ON</button>
           <button id="btn-og2" class="ghost" type="button" hidden>YOUR OG: ON</button>
+          <button id="btn-music2" class="ghost" type="button" hidden>MUSIC</button>
           <button id="btn-datasaver2" class="ghost">DATA SAVER: OFF</button>
           <button id="btn-endrun" class="ghost">END RUN</button>
           <button id="btn-restart" class="ghost">RESTART RUN</button>
@@ -219,6 +221,25 @@
     </div>
     <script type="module" src="/src/main.ts"></script>
       <!-- About / Terms / Privacy, opened over the game so a paused run is kept (src/ui/DocPages.ts) -->
+    <!-- Music: the soundtrack choice and OG Radio's picker (src/ui/MusicUi.ts). Shown only where OpenGame offers the radio. -->
+    <div id="music-overlay" data-overlay role="dialog" aria-modal="true" aria-labelledby="music-title" hidden>
+      <div class="boards-panel music-panel">
+        <h2 id="music-title">MUSIC</h2>
+        <div class="boards-row" role="group" aria-label="Soundtrack">
+          <button id="music-original" class="ghost" type="button" aria-pressed="true">ORIGINAL</button>
+          <button id="music-radio" class="ghost" type="button" aria-pressed="false">OG RADIO</button>
+        </div>
+        <p class="boards-note">Original is the game's own score. With OG Radio, press play in the list below. The game's music stays quiet while the radio plays.</p>
+        <div id="music-picker" class="music-picker"></div>
+        <div id="music-status" class="boards-status" role="status" aria-live="polite"></div>
+        <div class="boards-row">
+          <button id="music-again" class="ghost" type="button" hidden>PLAY AGAIN</button>
+        </div>
+        <button id="music-close" class="primary" type="button">CLOSE</button>
+      </div>
+    </div>
+    <button id="radio-again" class="primary" type="button" hidden>PLAY RADIO AGAIN</button>
+    <div id="radio-now" class="radio-now" hidden></div>
     <!-- Leaderboards: opened over the title or results screen (src/ui/LeaderboardUi.ts) -->
     <div id="boards-overlay" data-overlay role="dialog" aria-modal="true" aria-labelledby="boards-title" hidden>
       <div class="boards-panel">

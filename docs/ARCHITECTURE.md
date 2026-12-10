@@ -185,3 +185,13 @@ The jam rules require licences that permit browser distribution and a credit lis
 - **Not a skin:** CHAGY's body is a bone-driven GLB with riding poses, weapon-hand mounting and Echo clones. Replacing it with the OG is a separate, larger piece of work and is not done.
 - **Choice:** "YOUR OG: ON/OFF" on the title and pause menus, saved as `chagy.og` = `1` or `0`. That is the only OG-related thing stored. Guests, previews and older runtimes get no companion, no portrait and no buttons.
 - **Check hooks (`?debug` only):** `__chagy.companion`, `showOgRecipe(look, character)`, `parseOgRecipe(look, character)`.
+
+## OG Radio (SPEC 5)
+
+- **What it is:** the OpenGame page plays the music. The game sends play, pause and skip and hears back what is playing. It exists only on an OpenGame page; under `opengame dev`, offline and on any other host the radio is `unavailable` and the game shows no radio UI and keeps its own music.
+- **Pieces:** `src/core/radio/radioRules.ts` (pure rules and the picker theme), `src/platform/radioService.ts` (the logic, written against a radio-shaped object), `og.ts` (`createGameRadio`, the only SDK import), `src/ui/MusicUi.ts` (the Music screen, the now-playing line and Play again), `AudioEngine.setMusicSuppressed`.
+- **Never auto-starts:** the only call to `radio.play()` is `playAgain()`, from the player's click on "Play again". Choosing OG Radio only changes a preference. Everything else is the SDK picker's own buttons, which the player presses.
+- **Soundtrack:** Original (default) or OG Radio, saved as `chagy.soundtrack`. While OG Radio is chosen and playing, a `musicGate` after the music bus silences the game's own music. Sound effects are never touched. When the radio pauses, the Original music returns.
+- **Host mute:** the radio is not asked to play while the page has the game muted. After the unmute, "Play again" appears if the radio had been playing.
+- **Keyboard:** while the Music screen is open, every key except Escape (close) and keyup stops at the overlay, so the picker's `P`, `N`, `S`, `R`, `/`, `-`, `=` and Space never reach the game's pause key.
+- **Check hooks (`?debug` only):** `window.__ogRadioStub` supplies a stand-in radio; `__chagy.radio`, `__chagy.music`, `__chagy.mountRealPicker`. Not used in normal play.
