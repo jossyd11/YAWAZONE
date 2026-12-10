@@ -9,6 +9,7 @@
  * - The player's avatar recipe is never read, held or exposed here.
  */
 import { friendlyMessage } from '../core/platform/ogMessages';
+import type { PageEntry, PageLike } from '../core/leaderboard/viewModel';
 
 /** How long to wait for `init()` before running offline (ms). The SDK itself waits up to 4 s. */
 export const INIT_TIMEOUT_MS = 6000;
@@ -42,13 +43,60 @@ export interface SdkLike {
     readonly signedIn: boolean;
     onChange(listener: (player: { id: string | null; handle: string | null; signedIn: boolean }) => void): () => void;
     requestSignIn(): { ok: boolean; error?: string; reason?: string };
+    stats(): Promise<SdkResult<PlayerStatsLike>>;
   };
+  leaderboard(key: string): SdkBoardLike;
   readonly audio: { onHostMute(listener: (muted: boolean) => void): () => void };
   onPause(listener: (paused: boolean) => void): () => void;
   readonly invite: { readonly code: string | null; link(code: string): string | null };
   track(name: string, props?: Record<string, unknown>): { ok: boolean; error?: string; reason?: string };
   openLink(url: string): Promise<{ ok: boolean; error?: string; reason?: string }>;
   dispose(): void;
+}
+
+/** A run sent to a board: the score, a number per column, a tag per variant, and short context. */
+export interface RunPayload {
+  value: number;
+  stats: Record<string, number>;
+  tags: Record<string, string>;
+  meta?: { mode?: string; duration_ms?: number };
+}
+
+export interface ScoreReceiptLike {
+  score: number;
+  state: 'ok' | 'clamped' | 'rejected';
+  best: boolean;
+  preview: boolean;
+  ignored: readonly string[];
+}
+
+/** Read options for `top`, `me` and `around`. */
+export interface BoardQuery {
+  sort?: string;
+  filter?: Record<string, string>;
+  limit?: number;
+  offset?: number;
+}
+
+type SdkResult<T> = { ok: true; value: T } | { ok: false; error: string; reason?: string };
+
+/** What the game reads back as the player's entry on each board (`og.player.stats()`). */
+export interface PlayerStatsLike {
+  boards: ReadonlyArray<{
+    board: string;
+    label: string | null;
+    keep: string;
+    entry: { score: number; stats: Readonly<Record<string, number>>; tags: Readonly<Record<string, string>> } | null;
+  }>;
+  preview: boolean;
+}
+
+/** One declared board in the SDK. */
+export interface SdkBoardLike {
+  submitRun(run: RunPayload): Promise<SdkResult<ScoreReceiptLike>>;
+  top(options?: BoardQuery): Promise<SdkResult<PageLike>>;
+  me(options?: BoardQuery): Promise<SdkResult<PageEntry | null>>;
+  around(options?: BoardQuery): Promise<SdkResult<PageLike>>;
 }
 
 export interface OgServiceOptions {
@@ -78,6 +126,17 @@ export interface OgService {
   /** Calls `fn` now with the current value, then on each change. */
   onHostMute(fn: (muted: boolean) => void): () => void;
   readonly invite: { code(): string | null; link(code: string): string | null };
+  /**
+   * Leaderboard calls. Each answers `unavailable` without touching the SDK when the page does not offer
+   * leaderboards (offline), never throws, and gives a plain `message` instead of a code.
+   */
+  readonly boards: {
+    submitRun(board: string, run: RunPayload): Promise<OgResult<ScoreReceiptLike>>;
+    top(board: string, query?: BoardQuery): Promise<OgResult<PageLike>>;
+    me(board: string, query?: BoardQuery): Promise<OgResult<PageEntry | null>>;
+    around(board: string, query?: BoardQuery): Promise<OgResult<PageLike>>;
+    playerStats(): Promise<OgResult<PlayerStatsLike>>;
+  };
   track(name: string, props?: Record<string, unknown>): OgResult;
   openLink(url: string): Promise<OgResult>;
   dispose(): void;
@@ -239,6 +298,18 @@ export function createOgService(sdk: SdkLike, options: OgServiceOptions = {}): O
     return startPromise;
   }
 
+  /** Runs a leaderboard call if the page offers leaderboards; any throw or odd answer becomes a plain failure. */
+  async function callBoard<T>(call: (s: SdkLike) => Promise<SdkResult<T>>): Promise<OgResult<T>> {
+    if (!service.has('leaderboards')) return fail('unavailable');
+    try {
+      const r = await call(sdk);
+      if (r && r.ok === true) return { ok: true, value: r.value };
+      return fail(r && typeof r.error === 'string' ? r.error : 'invalid_response');
+    } catch {
+      return fail('invalid_response');
+    }
+  }
+
   const service: OgService = {
     get mode() { return mode; },
     get capabilities() { return capabilities(); },
@@ -276,6 +347,13 @@ export function createOgService(sdk: SdkLike, options: OgServiceOptions = {}): O
     invite: {
       code: () => (mode === 'offline' ? null : safe(() => sdk.invite.code ?? null, null)),
       link: (code) => (mode === 'offline' ? null : safe(() => sdk.invite.link(code) ?? null, null)),
+    },
+    boards: {
+      submitRun: (board, run) => callBoard((s) => s.leaderboard(board).submitRun(run)),
+      top: (board, query) => callBoard((s) => s.leaderboard(board).top(query)),
+      me: (board, query) => callBoard((s) => s.leaderboard(board).me(query)),
+      around: (board, query) => callBoard((s) => s.leaderboard(board).around(query)),
+      playerStats: () => callBoard((s) => s.player.stats()),
     },
     track(name, props) {
       if (mode === 'offline') return fail('unavailable');

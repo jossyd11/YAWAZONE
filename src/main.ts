@@ -10,6 +10,10 @@ import { PlatformShell } from './game/platformShell';
 import { registerServiceWorker } from './game/serviceWorker';
 import { DocPages } from './ui/DocPages';
 import { ogService } from './platform/og';
+import { createRunSubmitter } from './platform/runSubmitter';
+import { RunSaveStatus } from './ui/RunSaveStatus';
+import { LeaderboardUi } from './ui/LeaderboardUi';
+import { LevelLine } from './ui/LevelLine';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const loading = document.getElementById('loading')!;
@@ -78,8 +82,33 @@ async function boot(): Promise<void> {
     ogService.onHostMute((muted) => game.setHostMuted(muted));
     ogService.onHostPause((paused) => { if (paused) game.pauseForHost(); });
     // run events go through the SDK only (no other reporting service); failures are ignored
-    game.onRunStart = ({ mode }) => { ogService.track('run_start', { mode }); };
-    game.onRunEnd = ({ mode, cause, score, durationMs, tier }) => { ogService.track('run_end', { mode, result: cause, score, duration_ms: durationMs, level: tier }); };
+    // Leaderboards: the buttons exist only while the page offers them (never offline)
+    const boardsUi = new LeaderboardUi(ogService);
+    const boardButtons = ['btn-boards-title', 'btn-boards'].map((id) => document.getElementById(id)).filter((b): b is HTMLElement => !!b);
+    const syncBoardButtons = (): void => { for (const b of boardButtons) b.hidden = !ogService.has('leaderboards'); };
+    for (const b of boardButtons) b.addEventListener('click', () => boardsUi.open(b));
+    const levelLine = new LevelLine(ogService);
+    const refreshLevel = (): void => { void levelLine.refresh(); };
+    ogService.onModeChange(() => { syncBoardButtons(); refreshLevel(); });
+    // a guest can sign in mid-game and the id can change: read the level again
+    ogService.onPlayerChange(refreshLevel);
+    void ogService.start().then(() => { syncBoardButtons(); refreshLevel(); });
+    const saveStatus = new RunSaveStatus();
+    const submitter = createRunSubmitter(ogService);
+    game.onRunStart = ({ mode }) => {
+      saveStatus.clear();
+      ogService.track('run_start', { mode });
+    };
+    game.onRunEnd = ({ runId, mode, cause, score, kills, flow, freed, durationMs, tier, newPersonalBest }) => {
+      ogService.track('run_end', { mode, result: cause, score, duration_ms: durationMs, level: tier });
+      // the score goes to the board once; the line on the results screen shows how that went
+      saveStatus.begin(runId);
+      void submitter.submit(runId, { score, kills, tier, flow, freed, durationMs, mode, newPersonalBest }, (r) => {
+        saveStatus.show(r);
+        // the run is on the board now: read the player's XP again
+        if (r.final && (r.state === 'saved' || r.state === 'new-best')) refreshLevel();
+      });
+    };
     game.setReady();
     // back button, backgrounding, WebGL context loss and the platform flag
     const shell = new PlatformShell(game.shellHooks(), canvas);
