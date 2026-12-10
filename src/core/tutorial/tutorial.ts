@@ -46,7 +46,8 @@ export function startTutorial(): TutorialState {
 function next(s: TutorialState, from: StepId): TutorialState {
   const i = STEPS.indexOf(from);
   const n = STEPS[i + 1] ?? null;
-  return { ...s, step: n, finished: n === null };
+  // the counters are read again on the next frame, so only what the player does during a step counts for it
+  return { ...s, step: n, finished: n === null, baseShots: null, baseDashes: null };
 }
 
 /** Advances by one frame. Returns the same object when nothing changed. */

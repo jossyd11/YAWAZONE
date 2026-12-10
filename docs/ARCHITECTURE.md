@@ -205,3 +205,10 @@ The jam rules require licences that permit browser distribution and a credit lis
 - **Never the game's own address:** on OpenGame (or any `opengame.gg` or `opengame.io` host) the old `?c=` share link is dropped and the share card prints "YAWAZONE on OpenGame" instead of the host. The image and text still share. Rules in `src/core/social/shareLinks.ts`.
 - **Offline:** no challenge button, no banner. `players` in `opengame.json` stays `auto` (the brief's suggested `private 1..1` is refused by `opengame check`).
 - **Results screen order:** result text, save line, Leaderboards and Challenge buttons and box, then the stats list, then AGAIN. The save line and buttons come first so the sticky AGAIN button never covers them on a short window.
+
+## Settings, keys and the tutorial (SPEC 7, slice A)
+- `chagy.profile` (v1, `src/core/profile/profile.ts`): volume multipliers, shake (`null` follows the OS), key bindings, `tutorialDone`. Reads never throw; unknown fields are dropped.
+- Key rebinding translates the physical key to the logical code once in `Input` (`src/core/input/keymap.ts`), so the `consume('KeyX')` call sites are unchanged. Only A to Z and Space can be bound; a conflict swaps the two actions.
+- Volume: `AudioEngine.setLevels` multiplies the master, music and SFX buses (`busLevel`); 1 is the old mix.
+- Tutorial: `src/core/tutorial/tutorial.ts` is a pure state machine fed by `Game.onFrame`'s read-only `probe`; `TutorialUi` shows the prompt. It never changes play. Counters are read again when a step begins, so earlier actions do not count.
+- Browser checks: `.og-cli/verify-settings.cjs` and `verify-offline.cjs` (offline needs `?debug&sw`).
