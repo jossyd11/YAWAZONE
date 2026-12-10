@@ -13,6 +13,12 @@ Each task ends with `bash /projects/sandbox/.og-cli/verify.sh`.
 - [x] A.8 Browser verification at 1280×720 and 1024×640 (A1 to A9).
 - [x] A.9 Docs, findings, PR.
 
-## Slice B: run structure and depth (not started)
+## Slice B: run structure and depth
+- [x] B.1 `core/run/upgrades.ts`: 7 upgrades, 5 synergies, seeded offer of 3, tests (B3).
+- [x] B.2 `core/run/runMissions.ts`: 3 missions per run, one per group, seeded, paid once, tests (B2).
+- [x] B.3 Game wiring: multipliers beside (not inside) the Daily modifiers, max-health getter, tier-up hook, picker holds the game (B3).
+- [x] B.4 UI: picker (click, tap or keys 1 to 3), HUD mission list, results rows (B2, B3).
+- [x] B.5 Final boss ends every run in victory (B1).
+- [x] B.6 Browser verification: `.og-cli/verify-slice-b.cjs`.
 ## Slice C: meta progression (not started)
 ## Slice D: feel and visual accessibility (not started)

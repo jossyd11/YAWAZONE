@@ -80,6 +80,10 @@ import { SocialUi } from './social/SocialUi';
 import { scaledCount, type DailyChallenge, type EndCause, type RunSetup } from '../core/social';
 import type { RunMode } from '../core/leaderboard/boards';
 import { shakeEnabled, type Profile } from '../core/profile/profile';
+import { NO_EFFECTS, effectsOf, offerFor, pick as pickUpgrade, upgradeById, type UpgradeEffects, type UpgradeId } from '../core/run/upgrades';
+import { MISSION_BONUS, newBoard, progressOf, update as updateBoard, type MissionBoard, type RunSnapshot } from '../core/run/runMissions';
+import { UpgradeUi } from '../ui/UpgradeUi';
+import { RunMissionsUi } from '../ui/RunMissionsUi';
 import { FALLS_AUDIO, fallsMix, waterAt, waterLayout, type FallsMix, type Listener, type WaterLayout } from '../core/water';
 import { distanceToFootprint, FOOTPRINTS } from '../core/vehicles/footprint';
 import { SHOT, burnAlong, easeAim, shotSlope as solveSlope, traceShot, type ShotTrace, type ShotWorld } from '../core/combat/aimSolve';
@@ -880,6 +884,17 @@ export class Game {
   get touching(): boolean { return this.input.touchMode; }
   /** Dashes made this run (read by the tutorial; never changes play). */
   private dashCount = 0;
+  // run structure (SPEC 7, slice B): upgrades picked at tier-ups and three run missions
+  private upgrades: UpgradeId[] = [];
+  private upFx: UpgradeEffects = NO_EFFECTS;
+  private pickerOpen = false;
+  private pendingPicks: number[] = [];
+  private runSeed = 1;
+  private board: MissionBoard = { ids: [], done: [] };
+  private readonly upgradeUi = new UpgradeUi();
+  private readonly runMissionsUi = new RunMissionsUi();
+  /** The player's maximum health this run (the base, plus upgrades). */
+  private get maxHp(): number { return PLAYER_MAX_HP + this.upFx.maxHpBonus; }
 
   /** The scene, for add-ons that only look at the game. Objects added here are lifted onto the terrain. */
   get sceneRoot(): THREE.Scene {
@@ -966,6 +981,15 @@ export class Game {
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
     if (!this.quietStartHint) this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
     this.dashCount = 0;
+    this.upgrades = [];
+    this.upFx = NO_EFFECTS;
+    this.pendingPicks = [];
+    this.pickerOpen = false;
+    this.upgradeUi.close();
+    // a Daily or a challenge offers the same cards and the same three missions to everyone; a normal run varies
+    this.runSeed = daily ? daily.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
+    this.board = newBoard(this.runSeed);
+    this.runMissionsUi.hide();
     this.runMode = daily?.code ? 'challenge' : daily ? 'daily' : 'standard';
     this.runChallengeCode = daily?.code ?? null;
     this.pendingChallenge = null;
@@ -1154,11 +1178,62 @@ export class Game {
   private resume(): void {
     if (this.phase !== 'paused') return;
     this.phase = 'playing';
-    document.body.classList.add('playing');
+    // with the upgrade picker still open the game stays held and the play controls stay hidden
+    if (!this.pickerOpen) document.body.classList.add('playing');
     $('pause').hidden = true;
-    this.setPlayUi(true);
+    this.setPlayUi(!this.pickerOpen);
     this.input.reset();
     this.audio.unlock();
+  }
+
+  /** Counters the run missions read. */
+  private snapshot(): RunSnapshot {
+    return {
+      kills: this.stats.kills, tier: this.tier, phases: this.stats.phases, dashes: this.dashCount, freed: this.freedCount,
+      contracts: this.missions.completedCount, powerups: this.stats.powerups, maruDown: this.stats.maruDown || this.bossState === 'down',
+      seconds: Math.max(0, this.time - this.stats.started),
+    };
+  }
+
+  /** Run missions and upgrade picks, once per frame while a run is on. A victory still pays its missions while the end is playing out; a death does not, and no picker opens once the run is ending. */
+  private runStructure(): void {
+    if (this.p.dead) return;
+    const r = updateBoard(this.board, this.snapshot());
+    this.board = r.board;
+    for (const m of r.fresh) {
+      this.stats.score += MISSION_BONUS;
+      this.hud.toast(`MISSION DONE · ${m.label} · +${MISSION_BONUS}`, 2600);
+      this.audio.waveClear();
+    }
+    this.runMissionsUi.render(progressOf(this.board, this.snapshot()));
+    if (!this.ending && !this.pickerOpen && this.pendingPicks.length > 0) this.openPicker();
+  }
+
+  private openPicker(): void {
+    const tier = this.pendingPicks.shift();
+    if (tier === undefined) return;
+    const offer = offerFor(this.runSeed, tier, this.upgrades);
+    if (offer.length === 0) return; // every upgrade is already held
+    this.pickerOpen = true;
+    document.body.classList.remove('playing');
+    this.setPlayUi(false);
+    this.input.reset();
+    this.upgradeUi.open(offer, tier, this.upgrades, (id) => this.takeUpgrade(id));
+  }
+
+  private takeUpgrade(id: UpgradeId): void {
+    const before = this.upFx.maxHpBonus;
+    this.upgrades = [...pickUpgrade(this.upgrades, id)];
+    this.upFx = effectsOf(this.upgrades);
+    this.p.hp = Math.min(this.maxHp, this.p.hp + Math.max(0, this.upFx.maxHpBonus - before));
+    this.pickerOpen = false;
+    if (this.phase === 'playing') {
+      document.body.classList.add('playing');
+      this.setPlayUi(true);
+    }
+    this.input.reset();
+    this.audio.waveClear();
+    this.hud.toast(`UPGRADE · ${upgradeById(id)?.name ?? id}`, 2400);
   }
 
   /** Seeds the run's existing generators and applies its modifier (Social S1; neutral for a normal run). */
@@ -1202,7 +1277,7 @@ export class Game {
     const panel = document.querySelector('#end .panel') as HTMLElement;
     panel.classList.toggle('win', e.win);
     panel.classList.toggle('lose', !e.win);
-    $('end-kicker').textContent = daily ? daily.kicker : e.win ? 'RUN COMPLETE' : `TIER ${this.tier} · ${REGION_NAMES[this.region]}`;
+    $('end-kicker').textContent = daily ? daily.kicker : e.cause === 'victory' ? 'VICTORY' : e.win ? 'RUN COMPLETE' : `TIER ${this.tier} · ${REGION_NAMES[this.region]}`;
     $('end-title').textContent = text.title;
     $('end-text').textContent = text.text;
     const secs = Math.floor(this.time - this.stats.started);
@@ -1227,6 +1302,8 @@ export class Game {
       ['PEAK DEBT', String(Math.floor(this.debt.peak))],
       ['BACKLASHES', String(this.debt.backlashes)],
       ['TIME', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
+      ...progressOf(this.board, this.snapshot()).map((m): [string, string] => [`MISSION · ${m.label}`, m.done ? 'DONE' : `${m.value}/${m.goal}`]),
+      ['UPGRADES', this.upgrades.length ? this.upgrades.map((id) => upgradeById(id)?.name ?? id).join(', ') : 'NONE'],
     ];
     $('end-stats').innerHTML = rows.map(([k, v]) => `<div>${k}<span>${v}</span></div>`).join('');
     $('end').hidden = false;
@@ -1255,7 +1332,8 @@ export class Game {
       this.moments.reducedMotion = this.reducedMotion;
       this.moments.update(raw);
       scale *= this.moments.timeScale();
-      this.step(raw * scale, raw);
+      if (!this.pickerOpen) this.step(raw * scale, raw);
+      this.runStructure();
     } else if (this.phase === 'title') {
       this.attract(raw);
     } else if (this.phase === 'paused' && (this.input.consume('Escape') || this.input.consume('KeyP'))) {
@@ -1648,7 +1726,7 @@ export class Game {
       if (this.rng.chance(0.7)) this.fx.mote(p.x + (this.rng.next() - 0.5) * 0.6, 0.2 + this.rng.next() * 0.6, p.z + (this.rng.next() - 0.5) * 0.6, 0xb7f7ff, 0.2, 0.45);
     } else {
       const k = damp(active ? 18 : 8, dt);
-      const sp = PLAYER_SPEED * (this.powers.isActive('slipstream') ? 1.35 : 1) * (this.scoped ? 0.45 : 1);
+      const sp = PLAYER_SPEED * this.upFx.speed * (this.powers.isActive('slipstream') ? 1.35 : 1) * (this.scoped ? 0.45 : 1);
       p.vx += (mv.x * sp - p.vx) * k;
       p.vz += (mv.z * sp - p.vz) * k;
     }
@@ -1668,7 +1746,7 @@ export class Game {
       const slip = this.powers.isActive('slipstream');
       p.dashT = DASH_TIME;
       this.dashCount++;
-      this.dashCdMax = DASH_COOLDOWN * (slip ? 0.5 : 1);
+      this.dashCdMax = DASH_COOLDOWN * this.upFx.dashCooldown * (slip ? 0.5 : 1);
       p.dashCd = this.dashCdMax;
       this.phased = false;
       p.invuln = Math.max(p.invuln, DASH_TIME + 0.1);
@@ -1721,7 +1799,7 @@ export class Game {
     if (active && p.dashT <= 0 && input.firing) {
       if (this.arsenal.canFire()) {
         const over = this.powers.isActive('overclock');
-        const id = this.arsenal.consumeShot(over ? { rate: 0.6, free: true } : {});
+        const id = this.arsenal.consumeShot(over ? { rate: 0.6 * this.upFx.fireInterval, free: true } : { rate: this.upFx.fireInterval });
         if (id) {
           this.stats.shots++;
           this.fireWeapon(id, p.x, p.z, p.aim, false);
@@ -2108,7 +2186,7 @@ export class Game {
   }
 
   private addDebt(n: number): void {
-    if (this.debt.add(n * this.social.mods.debtGain)) this.triggerBacklash();
+    if (this.debt.add(n * this.social.mods.debtGain * this.upFx.debtGain)) this.triggerBacklash();
   }
 
   // =====================================================================
@@ -2674,7 +2752,7 @@ export class Game {
 
   private damageEnemy(e: Enemy, dmg: number, dirX: number, dirZ: number, echo: boolean, knock: number, source: 'player' | string = 'player'): void {
     if (e.dead || e.spawning || e.invuln > 0) return;
-    const r = applyDamage(e.hp, dmg * this.social.mods.damageDealt);
+    const r = applyDamage(e.hp, dmg * this.social.mods.damageDealt * (source === 'player' ? this.upFx.damage : 1));
     e.hp = r.hp;
     e.flash = 1;
     e.stagger = 1;
@@ -2739,7 +2817,8 @@ export class Game {
       this.stats.score += 5000;
       this.stats.maruDown = true;
       this.bossState = 'down';
-      if (this.social.daily) this.finish(true, 'victory');
+      // the final boss ends every run in victory (a Daily or a challenge already did)
+      this.finish(true, 'victory');
       this.bossRearm = 300;
       for (const o of this.enemies) {
         if (o !== e && !o.dead && o.mode === 'hunt' && Math.hypot(o.x - e.x, o.z - e.z) < 30) {
@@ -2756,7 +2835,7 @@ export class Game {
       this.earnPower('MARU');
       this.earnPower('MARU');
       this.debt.reduce(40);
-      this.p.hp = PLAYER_MAX_HP;
+      this.p.hp = this.maxHp;
     }
   }
 
@@ -2834,7 +2913,7 @@ export class Game {
           this.debt.reduce(10);
           this.hud.toast('TIME SHARD · DEBT −10', 1200);
         } else if (k.kind === 'heal') {
-          p.hp = Math.min(PLAYER_MAX_HP, p.hp + 15);
+          p.hp = Math.min(this.maxHp, p.hp + 15);
           this.hud.toast('REPAIR CELL · +15 HP', 1200);
         } else if (k.power) {
           this.grantPower(k.power, k.x, k.z);
@@ -3226,7 +3305,7 @@ export class Game {
       if (p.dashT > 0 && !this.phased) this.onPhase();
       return;
     }
-    let dmg = raw * damageTakenMultiplier(this.debt.stage()) * this.social.mods.damageTaken;
+    let dmg = raw * damageTakenMultiplier(this.debt.stage()) * this.social.mods.damageTaken * this.upFx.damageTaken;
     // standing inside PAKO's Stasis Shield: the dome soaks the hit first
     dmg = this.coverAbsorb(p.x, p.z, dmg, null, fromX, fromZ);
     if (dmg <= 0.01) { p.invuln = 0.25; return; }
@@ -4128,7 +4207,7 @@ export class Game {
     }
     const events = ab.step({
       dt, active: member.active && state !== 'REBOOT', seated, enemiesNear: near, enemiesInBlast: blast, nearestEnemy: nearest,
-      chagyHp01: p.hp / PLAYER_MAX_HP, chagyDistance: Math.hypot(p.x - motion.x, p.z - motion.z), chagyDead: p.dead,
+      chagyHp01: p.hp / this.maxHp, chagyDistance: Math.hypot(p.x - motion.x, p.z - motion.z), chagyDead: p.dead,
     });
     actor.setWindup(ab.windup01);
     for (const ev of events) this.pakoAbility(member, actor, motion, ev);
@@ -4167,7 +4246,7 @@ export class Game {
       }
     } else if (ev.kind === 'presentLand') {
       if (p.dead) return;
-      p.hp = Math.min(PLAYER_MAX_HP, p.hp + ev.heal);
+      p.hp = Math.min(this.maxHp, p.hp + ev.heal);
       for (const e of this.enemies) {
         if (e.dead || e.spawning) continue;
         if (Math.hypot(e.x - p.x, e.z - p.z) - e.radius > ev.stunRadius) continue;
@@ -4329,7 +4408,8 @@ export class Game {
     const unlocked = WEAPON_ORDER.find((id) => WEAPONS[id].unlockAfterWave === t && t > 0);
     this.hud.showBanner(`TIER ${t}`, unlocked ? `${WEAPONS[unlocked].name} ONLINE · ${this.tapWord} ${WEAPONS[unlocked].key}` : 'The world takes notice.', false, 3000);
     this.audio.waveClear();
-    this.p.hp = Math.min(PLAYER_MAX_HP, this.p.hp + 20);
+    this.p.hp = Math.min(this.maxHp, this.p.hp + 20);
+    this.pendingPicks.push(t);
     this.debt.reduce(10);
     this.earnPower(`TIER ${t}`);
     if (t === 3 && this.bossState === 'sleeping') window.setTimeout(() => this.hud.toast('A RED SIGNAL BURNS ON THE EASTERN COAST', 4200), 3200);
@@ -4413,7 +4493,7 @@ export class Game {
     this.domeCd = Math.max(0, this.domeCd - dt);
     const inside = !p.dead && Math.hypot(p.x - DOME.x, p.z - DOME.z) < DOME.r;
     if (inside) {
-      p.hp = Math.min(PLAYER_MAX_HP, p.hp + 7 * dt);
+      p.hp = Math.min(this.maxHp, p.hp + 7 * dt);
       this.debt.reduce(3 * dt);
       if (this.domeCd <= 0) {
         this.domeCd = 120;
@@ -4515,7 +4595,7 @@ export class Game {
     this.fx.burst(c.x, 1, c.z, col, 24 + c.rarity * 10, 8, 0.8, 0.22);
     if (c.rarity === 0) {
       this.debt.reduce(25);
-      p.hp = Math.min(PLAYER_MAX_HP, p.hp + 12);
+      p.hp = Math.min(this.maxHp, p.hp + 12);
       this.hud.toast('TIME BATTERY · DEBT −25 · +12 HP', 2200);
     } else {
       const id = c.rarity === 1 ? this.rng.pick<PowerUpId>(['aegis', 'slipstream', 'overclock']) : this.director.reward(this.time);
@@ -4766,7 +4846,7 @@ export class Game {
     else if (active && input.firing) {
       if (this.arsenal.canFire()) {
         const over = this.powers.isActive('overclock');
-        const id = this.arsenal.consumeShot(over ? { rate: 0.6, free: true } : {});
+        const id = this.arsenal.consumeShot(over ? { rate: 0.6 * this.upFx.fireInterval, free: true } : { rate: this.upFx.fireInterval });
         if (id) {
           this.stats.shots++;
           this.fireWeapon(id, st.x, st.z, p.aim, false);
@@ -5227,7 +5307,7 @@ export class Game {
           note: this.pakoNote(m.rosterId),
         }));
       this.hud.update({
-        hp: p.hp, maxHp: PLAYER_MAX_HP, dash01: 1 - clamp(p.dashCd / this.dashCdMax, 0, 1),
+        hp: p.hp, maxHp: this.maxHp, dash01: 1 - clamp(p.dashCd / this.dashCdMax, 0, 1),
         lev01: this.air.energy, levitating: this.air.levitating,
         powers: this.powerChips(), flow: this.flow.count >= 2 ? { count: this.flow.count, frac: this.flow.fraction(), mult: this.flow.multiplier() } : null,
         region: REGION_NAMES[this.region], clock: clockLabel(phase), tier: this.tier, hostiles: near, score: this.stats.score,
@@ -5580,7 +5660,7 @@ export class Game {
         this.fx.burst(pz.x, 0.8, pz.z, 0xffc83d, 26, 7, 0.7, 0.2);
         this.hud.toast(`PIZZA SLICE ${this.pizzaFound}/${PIZZAS_PER_RUN} · +500`, 2200);
         if (this.pizzaFound === PIZZAS_PER_RUN) {
-          p.hp = PLAYER_MAX_HP;
+          p.hp = this.maxHp;
           this.stats.score += 2000;
           this.hud.showBanner('PIZZAROPHUGES FEAST', 'Every slice found. Full health, +2000', false, 2600);
           this.earnPower('FEAST');

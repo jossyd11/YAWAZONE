@@ -212,3 +212,10 @@ The jam rules require licences that permit browser distribution and a credit lis
 - Volume: `AudioEngine.setLevels` multiplies the master, music and SFX buses (`busLevel`); 1 is the old mix.
 - Tutorial: `src/core/tutorial/tutorial.ts` is a pure state machine fed by `Game.onFrame`'s read-only `probe`; `TutorialUi` shows the prompt. It never changes play. Counters are read again when a step begins, so earlier actions do not count.
 - Browser checks: `.og-cli/verify-settings.cjs` and `verify-offline.cjs` (offline needs `?debug&sw`).
+
+## Run structure (SPEC 7, slice B)
+- Victory: killing MARU calls `finish(true, 'victory')` in every run (it was Daily and challenge only). The run ends, the score (MARU's +5000 included) goes to the board as before, and the results kicker reads VICTORY. MARU no longer re-arms inside a run, because the run is over.
+- Upgrades (`src/core/run/upgrades.ts`): at each tier-up (up to 4 per run) `bumpTier` queues a pick; `Game.runStructure` opens the picker once the frame is done and not ending. While the picker is open `Game.pickerOpen` stops `step()` (game time holds); Esc does not dismiss it. Effects live in `Game.upFx` and are multiplied next to `social.mods` at the damage, damage-taken, speed, dash, fire-rate and debt sites, so the Daily modifiers are never edited. Max health is `Game.maxHp` (base 100 plus upgrades).
+- Offers and missions are seeded: a Daily or challenge uses its seed (same cards for the same earlier picks, same three missions), a normal run uses a random seed.
+- Run missions (`src/core/run/runMissions.ts`): one each from combat, skill and progress. Each pays `MISSION_BONUS` (750) once. They are separate from the older rolling contracts in `core/missions.ts`.
+- Browser check: `.og-cli/verify-slice-b.cjs`.
