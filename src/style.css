@@ -559,3 +559,11 @@ button.boards-sort[aria-pressed="true"] { color: var(--teal); }
 }
 /* touch: every menu button is a 48 px target */
 body.touch button.ghost, body.touch button.primary { min-height: 48px; }
+
+/* tutorial prompt */
+#tutorial { position: absolute; top: 96px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: rgba(5,12,18,0.82); border: 1px solid rgba(111,247,255,0.5); color: var(--amber); letter-spacing: 0.18em; font-size: 13px; z-index: 30; max-width: calc(100vw - 24px); }
+#tutorial[hidden] { display: none; }
+#tutorial #tut-step { color: #6ff7ff; font-size: 11px; white-space: nowrap; }
+#tutorial #tut-text { font-weight: 600; }
+#tutorial button { pointer-events: auto; min-height: 32px; padding: 4px 12px; background: transparent; color: #cfe; border: 1px solid rgba(255,255,255,0.35); letter-spacing: 0.2em; font: inherit; font-size: 11px; cursor: pointer; }
+@media (max-width: 700px) { #tutorial { top: 70px; flex-wrap: wrap; justify-content: center; font-size: 12px; } }

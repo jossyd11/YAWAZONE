@@ -873,7 +873,13 @@ export class Game {
    * Set by main.ts. Called once per rendered frame, just before the ground lift, so visual-only add-ons (the OG
    * companion) can follow the player. It gets plain numbers and nothing it does can affect the game.
    */
-  onFrame?: (f: { dt: number; active: boolean; x: number; z: number; aim: number; vx: number; vz: number }) => void;
+  onFrame?: (f: { dt: number; active: boolean; x: number; z: number; aim: number; vx: number; vz: number; probe: { armed: boolean; shots: number; dashes: number } }) => void;
+  /** True while the tutorial is teaching the first steps: the plain run-start hint is left out. Set by main. */
+  quietStartHint = false;
+  /** True when the touch controls are in use. */
+  get touching(): boolean { return this.input.touchMode; }
+  /** Dashes made this run (read by the tutorial; never changes play). */
+  private dashCount = 0;
 
   /** The scene, for add-ons that only look at the game. Objects added here are lifted onto the terrain. */
   get sceneRoot(): THREE.Scene {
@@ -958,7 +964,8 @@ export class Game {
     this.scenic.reset();
     this.placePizzas();
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
-    this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
+    if (!this.quietStartHint) this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
+    this.dashCount = 0;
     this.runMode = daily?.code ? 'challenge' : daily ? 'daily' : 'standard';
     this.runChallengeCode = daily?.code ?? null;
     this.pendingChallenge = null;
@@ -1269,6 +1276,7 @@ export class Game {
       dt: this.phase === 'playing' ? raw : 0,
       active: (this.phase === 'playing' || this.phase === 'paused') && !this.p.dead && !this.driving,
       x: this.p.x, z: this.p.z, aim: this.p.aim, vx: this.p.vx + this.p.kx, vz: this.p.vz + this.p.kz,
+      probe: { armed: this.held !== null, shots: this.stats.shots, dashes: this.dashCount },
     });
     this.liftToGround();
     // the end screen holds its last frame while a share card encodes (Social S1)
@@ -1659,6 +1667,7 @@ export class Game {
       p.dashZ = dl > 0 ? mv.z / dl : Math.cos(p.aim);
       const slip = this.powers.isActive('slipstream');
       p.dashT = DASH_TIME;
+      this.dashCount++;
       this.dashCdMax = DASH_COOLDOWN * (slip ? 0.5 : 1);
       p.dashCd = this.dashCdMax;
       this.phased = false;
