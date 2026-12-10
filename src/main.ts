@@ -9,6 +9,7 @@ import { FpsMeter } from './ui/FpsMeter';
 import { PlatformShell } from './game/platformShell';
 import { registerServiceWorker } from './game/serviceWorker';
 import { DocPages } from './ui/DocPages';
+import { ogService } from './platform/og';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const loading = document.getElementById('loading')!;
@@ -56,6 +57,9 @@ function trackProgress(): () => void {
 }
 
 async function boot(): Promise<void> {
+  // OpenGame starts in the background and is never awaited: the first frame and the title do not
+  // depend on it, and with no OpenGame page the game runs offline (src/platform/ogService.ts)
+  void ogService.start();
   // About / Terms / Privacy work from the first paint, even while the game loads
   new DocPages();
   if (!webglAvailable()) {
@@ -70,6 +74,12 @@ async function boot(): Promise<void> {
       loadingText.textContent = 'Building the world…';
       await nextPaint();
     });
+    // the OpenGame page's mute and pause. Both replay the current state when registered.
+    ogService.onHostMute((muted) => game.setHostMuted(muted));
+    ogService.onHostPause((paused) => { if (paused) game.pauseForHost(); });
+    // run events go through the SDK only (no other reporting service); failures are ignored
+    game.onRunStart = ({ mode }) => { ogService.track('run_start', { mode }); };
+    game.onRunEnd = ({ mode, cause, score, durationMs, tier }) => { ogService.track('run_end', { mode, result: cause, score, duration_ms: durationMs, level: tier }); };
     game.setReady();
     // back button, backgrounding, WebGL context loss and the platform flag
     const shell = new PlatformShell(game.shellHooks(), canvas);
@@ -77,7 +87,7 @@ async function boot(): Promise<void> {
     registerServiceWorker(shell.info);
     const debug = new URLSearchParams(location.search).has('debug');
     if (debug) {
-      (window as unknown as { __chagy: unknown }).__chagy = game.debugApi();
+      (window as unknown as { __chagy: unknown }).__chagy = { ...game.debugApi(), og: ogService };
     }
     // the FPS and frame-time readout for device testing: ?debug, or a build with VITE_PERF_HUD=1
     if (debug || import.meta.env.VITE_PERF_HUD === '1') {
@@ -91,6 +101,8 @@ async function boot(): Promise<void> {
     return;
   }
   loading.classList.add('done');
+  // the title scene is up and the start button works: tell OpenGame the game is playable (sent once)
+  void nextPaint().then(() => ogService.ready());
 }
 
 void boot();

@@ -98,3 +98,22 @@ Frame counts per sample are 4 to 7, so the 1%-low figure is just the worst frame
 ## Targets carried to SPEC 8
 
 Keep draw calls under 200, bring initial JS back under the 250 kB gzip budget or revise the budget on purpose, and get a real-GPU FPS and 1%-low baseline before changing rendering. Record before and after figures here.
+
+## Change log
+
+### SPEC 2: `og` service layer (2026-12-10)
+
+The SDK (`@opengamehq/sdk` 0.5.1) and the service layer are now in the main chunk. Measured with `gzip -c` on the built files, same method as above.
+
+| Measure | Before | After | Change |
+|---|---|---|---|
+| `index-*.js` raw | 573,536 B | 632,949 B | +59,413 B |
+| `index-*.js` gzip | 195,724 B | 213,880 B | +18,156 B |
+| `three-*.js` gzip | 182,411 B | 182,411 B | none |
+| Initial JS gzip (main + three) | 378,135 B | 396,291 B | +18,156 B (+4.8%) |
+| `dist/` total (per `opengame check`) | 13,324,655 B | 13,384,068 B | +59,413 B |
+| Files in `dist/` | 43 | 43 | none |
+
+The initial JS is now about 396 kB gzip against the project's 250 kB budget. The platform's own limits (50 MiB initial download) are far away. The SDK is the fixed cost of OpenGame services; the rest is existing code. Reducing it is SPEC 8 work.
+
+Boot timing in headless Chromium on software GL (1280×720, `?debug`), three runs of the new build: page load to an enabled start button took 712 to 839 ms (before: 830 ms). That is within run-to-run noise, and the start button does not wait for the SDK.

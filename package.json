@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "dev:og": "opengame dev . --build",
     "test": "vitest --run",
     "typecheck": "tsc --noEmit",
     "check:assets": "node scripts/check-assets.mjs",

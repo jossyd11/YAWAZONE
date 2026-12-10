@@ -31,7 +31,16 @@ public/            404, about, terms, privacy, legal.css, manifest, icons, og.pn
 scripts/           build and check scripts, service-worker plugin, forbidden-scan, perf-baseline
 ```
 
-No `src/platform/og.ts` exists yet. It is the SPEC 2 deliverable.
+`src/platform/` is the OpenGame layer (SPEC 2): `og.ts` (the only SDK import and the `ogService` singleton) and `ogService.ts` (the testable service, written against an SDK-shaped interface). `src/core/platform/ogMessages.ts` maps SDK error codes to plain sentences. `src/core/audio/masterGain.ts` holds the master-volume rule.
+
+### OpenGame layer behaviour (SPEC 2)
+
+- `main.ts` calls `ogService.start()` first thing in `boot()` and never awaits it. `ogService.ready()` is sent once, after the loading overlay is hidden and one paint has happened.
+- Modes: `hosted` (on OpenGame), `local` (the `opengame dev` mock), `offline` (nothing offered, or init failed or took over 6 s). Offline means local best score, default character and the game's own music.
+- Host mute drives `AudioEngine.setHostMuted`, separate from the saved `chagy.muted`. Host pause calls `Game.pauseForHost()`, which never resumes by itself.
+- Run events: `run_start` and `run_end` go through `og.track` with allow-listed keys only, via `Game.onRunStart` and `Game.onRunEnd`.
+- `?debug` exposes `window.__chagy.og` (the service) for checks.
+- `npm run dev:og` serves a fresh build under `opengame dev` (needs the `opengame` CLI). Plain `npm run dev` has no SDK mock, so the game runs offline there.
 
 ## Boot sequence (`src/main.ts`)
 
@@ -83,7 +92,7 @@ A save with an unknown version is discarded and reset. There is no migration cod
 
 Fully procedural WebAudio (oscillators, noise, filters). No audio files, nothing fetched. The `AudioContext` is created on the first gesture (`unlock()`), and again on resume after the tab is hidden. Master gain 0.7 (0 if muted), sfx 0.8 and music 0.5 into a compressor and a time-rift low-pass filter. There is a mute toggle and no volume control. `platformShell` suspends audio when the tab is hidden.
 
-**Not found:** any `og.audio.onHostMute` or other host-mute hook. SPEC 2 and SPEC 5 add it.
+Host mute (`og.audio.onHostMute`) is handled since SPEC 2: `AudioEngine.setHostMuted` silences the master gain without touching the saved player setting.
 
 ## Rendering, resize, quality
 
@@ -120,7 +129,7 @@ Browser outputs: `navigator.share`, clipboard write and blob download from the s
 ## Third-party SDKs and OpenGame
 
 - No ad, tracking, payment, sign-in or crypto SDK is bundled. `scripts/forbidden-scan.mjs` passes.
-- `@opengamehq/sdk` 0.5.1 is installed (Apache-2.0) but **not imported by any game code yet**. It enters the bundle in SPEC 2.
+- `@opengamehq/sdk` 0.5.1 (Apache-2.0) is imported in exactly one file, `src/platform/og.ts` (SPEC 2). Everything else in the game uses `ogService`. A test (`tests/ogIsolation.test.ts`) fails if any other file under `src/` imports the SDK or touches the page global.
 - Under `opengame dev` with the default contract 2027-03 the SDK is not injected, so the game must import it. Verified in SPEC 1: `og.init()` resolves in 1 to 2 ms in a probe page, with `dev-guest` by default and `dev-account` (handle `dev`, `avatar` capability) with `?og-dev-player=signed-in`. Capabilities offered locally: `identity`, `leaderboards`, the SDK's events capability (and `avatar` when signed in). No `radio`. The real game also boots under `opengame dev` (start button enabled, no page errors).
 
 ## Dependencies and licenses
@@ -159,7 +168,7 @@ The jam rules require licences that permit browser distribution and a credit lis
 
 | Gap | Spec |
 |---|---|
-| No `og` layer, no host pause or mute handling | 2, 5 |
+| ~~No `og` layer, no host pause or mute handling~~ done in SPEC 2. Radio and its mute offer are SPEC 5. | 5 |
 | Normal runs have no leaderboard-ready summary and no clear end | 3, 7 |
 | No gamepad, rebinding or volume control | 7 |
 | Save has no migration | 7 |

@@ -549,6 +549,8 @@ export class Game {
 
   // ---- sim state ----
   phase: Phase = 'title';
+  /** Which kind of run is under way, for the run events. */
+  private runMode: 'standard' | 'daily' = 'standard';
   private time = 0;
   private clock = 0;
   private last = performance.now();
@@ -852,6 +854,21 @@ export class Game {
     else void this.enterFullscreen();
   }
 
+  /** Set by main.ts. Called when a run begins (the game itself knows nothing about OpenGame). */
+  onRunStart?: (info: { mode: 'standard' | 'daily' }) => void;
+  /** Set by main.ts. Called once when a run ends, with the plain numbers of that run. */
+  onRunEnd?: (info: { mode: 'standard' | 'daily'; cause: string; score: number; durationMs: number; tier: number }) => void;
+
+  /** The host page's mute button. Does not touch the player's saved sound setting. */
+  setHostMuted(muted: boolean): void {
+    this.audio.setHostMuted(muted);
+  }
+
+  /** The host page asked the game to pause. A run in progress pauses and stays paused until the player resumes. */
+  pauseForHost(): void {
+    this.pause();
+  }
+
   setReady(): void {
     const b = $('btn-start') as HTMLButtonElement;
     b.disabled = false;
@@ -893,6 +910,8 @@ export class Game {
     this.placePizzas();
     this.hud.showBanner(REGION_NAMES.campus, REGION_BLURBS.campus, false, 3200);
     this.hud.toast(this.input.touchMode ? 'TAP A WEAPON BUTTON · THE DOME GLOWS TO THE NORTH' : 'PRESS 1 TO MATERIALIZE A WEAPON · THE DOME GLOWS TO THE NORTH', 5200);
+    this.runMode = daily ? 'daily' : 'standard';
+    this.onRunStart?.({ mode: this.runMode });
   }
 
   /** Advance the storm, then apply what it did: lightning, thunder, the tornado and its pull. */
@@ -1116,6 +1135,7 @@ export class Game {
       STORE.set('best', String(this.best));
     }
     this.social.endRun(e.cause, { runScore: this.stats.score, alliesFreed: this.freedCount, enemiesDefeated: this.stats.kills, contractsCompleted: this.missions.completedCount, region: this.region, simNow: this.time });
+    this.onRunEnd?.({ mode: this.runMode, cause: e.cause, score: this.stats.score, durationMs: Math.max(0, Math.round((this.time - this.stats.started) * 1000)), tier: this.tier });
     const daily = this.social.endText(e.cause);
     const text = daily ?? (e.cause === 'retire' ? LOSE_TEXT.retire : e.win ? (this.freedCount > 0 ? WIN_TEXT_SQUAD : WIN_TEXT) : e.cause === 'robots' || e.cause === 'collapse' ? LOSE_TEXT[e.cause] : LOSE_TEXT.retire);
     const panel = document.querySelector('#end .panel') as HTMLElement;
