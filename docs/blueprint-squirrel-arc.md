@@ -214,7 +214,7 @@ export interface RescueSnapshot {
 | Link Strike | Animated lightning line (jittered polyline) with additive glow |
 | Mini-boss | Re-skin of the existing brute robot |
 
-### 7.3 Disclosure (required by the Kiroween rules)
+### 7.3 Disclosure (asset sources and licences)
 Update `docs/ASSETS.md` in the same commit that adds the model:
 - Squirrel model: generated before the submission period (note the tool and date), used as the companion character.
 - Any new audio, fonts or textures: source and licence recorded the moment they are added.

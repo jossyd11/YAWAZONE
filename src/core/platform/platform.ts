@@ -3,10 +3,10 @@
  * without a device.
  *
  * - `web`: the normal browser build (Netlify, GitHub Pages).
- * - `dappstore`: the Solana dApp Store build, either the Capacitor Android app (native) or the
- *   web build opened with `?src=dappstore` (for testing the store behaviour in a browser).
+ * - `app`: the Capacitor Android app (native), or the web build opened with `?src=app` (for
+ *   testing the app-shell behaviour in a browser).
  */
-export type Platform = 'web' | 'dappstore';
+export type Platform = 'web' | 'app';
 
 export interface PlatformHints {
   /** `location.search`. */
@@ -22,17 +22,17 @@ export interface PlatformInfo {
   source: 'native' | 'query' | 'default';
 }
 
-export const DAPP_STORE_SRC = 'dappstore';
+export const APP_SHELL_SRC = 'app';
 
 export function detectPlatform(h: PlatformHints): PlatformInfo {
-  if (h.native) return { platform: 'dappstore', native: true, source: 'native' };
+  if (h.native) return { platform: 'app', native: true, source: 'native' };
   let src = '';
   try {
     src = (new URLSearchParams(h.search).get('src') ?? '').trim().toLowerCase();
   } catch {
     src = '';
   }
-  if (src === DAPP_STORE_SRC) return { platform: 'dappstore', native: false, source: 'query' };
+  if (src === APP_SHELL_SRC) return { platform: 'app', native: false, source: 'query' };
   return { platform: 'web', native: false, source: 'default' };
 }
 

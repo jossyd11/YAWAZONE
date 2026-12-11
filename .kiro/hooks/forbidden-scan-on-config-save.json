@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Forbidden scan on config save",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(opengame\\.json|package\\.json|vite\\.config\\.ts|capacitor\\.config\\.ts|netlify\\.toml|vercel\\.json|index\\.html|manifest\\.webmanifest)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/forbidden-scan.mjs"
+      }
+    }
+  ]
+}

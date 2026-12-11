@@ -1,0 +1,168 @@
+# Architecture
+
+Taken 2026-12-10 at commit `5fe7b4b` plus the uncommitted Gate B and SPEC 1 changes. File and line references are to that tree. "Not found" means a search of `src/`, `index.html` and `public/` returned nothing.
+
+## Summary
+
+| Item | Value |
+|---|---|
+| Engine | Three.js 0.187.0, plain WebGL (`WebGLRenderer`), no game framework |
+| Language and tooling | TypeScript 5.9.3 (strict), Vite 8.4.0, Vitest 5.1.2, fast-check 4.11.0 |
+| Node used here | 22.23.4 (`opengame` CLI 0.13.17) |
+| Entry page | `index.html` (repo root). It holds the whole DOM and loads `/src/main.ts` as a module. |
+| Build command | `npm run build` = `tsc --noEmit && vite build` |
+| Output folder | `dist/` (`opengame.json`: `build.output = "dist"`) |
+| Base path | `base: './'` (relative URLs) |
+| Optional shell | Capacitor 9 Android app (`android/`), same `dist` inside an APK. Not part of the OpenGame build. |
+| Tests | `npm test` runs 51 files, 481 tests (Vitest + fast-check). `src/core` is pure and tested without a DOM. |
+
+## Source layout
+
+```
+src/main.ts        boot, loading overlay
+src/game/          Game.ts (5,679 lines: loop and rules), enemies, input, platformShell, social/
+src/core/          pure rules (no three, no DOM): threat, timeDebt, flow, combat, weapons, powerups,
+                   missions, social/, rift/, squad/, allies/, terrain/, water/, fire/, offline/ ...
+src/render/        GameRenderer (composer), stage, chagy rig, enemy and world GLB loaders, fx, light/
+src/audio/         AudioEngine (procedural WebAudio), waterAudio
+src/ui/            DOM HUD, TouchControls, DocPages (About, Terms, Privacy in an iframe), FpsMeter
+src/assets/        chagy.glb, pako.glb, squirrel.glb, world/*.glb (14)
+public/            404, about, terms, privacy, legal.css, manifest, icons, og.png
+scripts/           build and check scripts, service-worker plugin, forbidden-scan, perf-baseline
+```
+
+No `src/platform/og.ts` exists yet. It is the SPEC 2 deliverable.
+
+## Boot sequence (`src/main.ts`)
+
+1. `index.html` renders the full DOM first. `#btn-start` is disabled and reads "LOADING…" (`index.html:137`).
+2. `boot()` (`main.ts:58-94`): create `DocPages`, probe WebGL (shows `#nowebgl` if none), then `await Game.create(...)`.
+3. `Game.create` (`Game.ts:305-322`) loads in parallel: `chagy.glb` (required, no timeout), enemy GLBs (raced against 8 s), squirrel and PAKO (each up to 15 s after CHAGY). Allies and world models fall back to procedural stand-ins on failure. Only `chagy.glb` can hang or fail boot.
+4. The Game constructor builds the world synchronously, shows the title attract scene and starts `requestAnimationFrame`.
+5. `setReady()` enables the button ("ENTER YAWA ZONE"). Then `PlatformShell` binds, then the service worker registers after `window` `load`.
+
+Nothing waits on a network service. Fonts are bundled (`@fontsource` CSS imports) and not awaited.
+
+## Asset pipeline
+
+- **GLBs:** found with `import.meta.glob(..., { query: '?url', eager: true })` (`src/render/worldGlb.ts:6`, `src/render/ally/allyModelConfig.ts`) and `?url` imports (`chagy.ts:4`). Bytes load lazily with `GLTFLoader`. World and ally loaders use `MeshoptDecoder` (inlined WASM, no fetch). `chagy.ts` uses a plain `GLTFLoader`.
+- **Not used:** Draco, KTX2, separate textures. Textures are embedded in the GLBs.
+- **LOD:** `*_lod0.glb` and `*_lod1.glb`. The tier decides which is preloaded (`modelLod`).
+- **Budget script:** `scripts/check-assets.mjs` (glb 6 MB, images 2 MB, audio 3 MB, other 1 MB per file). It is not part of `npm run build`.
+- **Offline cache:** `scripts/vite-sw-plugin.mjs` writes `dist/sw.js` at build time. Precache plan in `src/core/offline/cachePlan.ts`: html, js, css, glb, fonts, webmanifest, png, svg; excludes `sw.js`, `404.html`, `og.png`, maps. Registered only in production, not in the native shell, and not with `?nosw` (`src/game/serviceWorker.ts`). Whether a service worker can register inside the OpenGame frame has not been tested.
+- **Chunks:** three.js in its own chunk (`vite.config.ts`).
+- **Hosting files:** `netlify.toml`, `vercel.json`, `.github/workflows/netlify.yml` and `pages.yml` deploy the same `dist/`. They are unrelated to OpenGame and not changed here.
+
+## Input (`src/game/input.ts`, `src/ui/TouchControls.ts`)
+
+Keys are tracked by `e.code` on `window`. Mouse aim uses cursor position, with no pointer lock. Touch (twin sticks and buttons) turns on for coarse pointers, on the first touch or with `?touch`, and feeds the same `Input`. Window `blur` resets all held input and pauses.
+
+**Not found:** gamepad, key rebinding, pointer lock. Full binding table: `docs/GAME_DESIGN_SNAPSHOT.md`.
+
+Pause is Esc or P. The SDK docs warn that browsers use Esc to leave fullscreen, so SPEC 7 needs a pause path that does not depend on it. The only on-screen pause button in `index.html` is `#t-pause`, inside the touch controls (`index.html:126`).
+
+## Save system
+
+All in `localStorage`, every access in try/catch. There is no sessionStorage and no IndexedDB.
+
+| Key | Content | Written by |
+|---|---|---|
+| `chagy.quality` | `low`, `medium`, `high` | settings button, FPS auto-downgrade |
+| `chagy.datasaver` | `1` or `0` | settings |
+| `chagy.muted` | `1` or `0` | sound toggle |
+| `chagy.flash` | `reduced` or `full` | settings |
+| `chagy.scenic` | `on` or `off` | settings |
+| `chagy.best` | best raw score, clamped to 1e9 | end of every run |
+| `chagy.social` | `{v:1, faction, best:{date:score}, played:[dates]}` (`socialProgress.ts`) | end of a Daily run |
+| `chagy.flag.social` | feature flag, read only | nobody (no setter) |
+| `chagy.save` | region progress (`saveGame.ts`) | **nothing**: `loadSave` and `writeSave` are used only by tests |
+
+A save with an unknown version is discarded and reset. There is no migration code. SPEC 7 needs a versioned save with migration.
+
+## Audio (`src/audio/AudioEngine.ts`)
+
+Fully procedural WebAudio (oscillators, noise, filters). No audio files, nothing fetched. The `AudioContext` is created on the first gesture (`unlock()`), and again on resume after the tab is hidden. Master gain 0.7 (0 if muted), sfx 0.8 and music 0.5 into a compressor and a time-rift low-pass filter. There is a mute toggle and no volume control. `platformShell` suspends audio when the tab is hidden.
+
+**Not found:** any `og.audio.onHostMute` or other host-mute hook. SPEC 2 and SPEC 5 add it.
+
+## Rendering, resize, quality
+
+- `WebGLRenderer` with MSAA 4x composer, ACES tone mapping, optional bloom (high and medium) and a custom "haunt" post pass.
+- `GameRenderer.resize()` uses `window.innerWidth/innerHeight`, fires on `window` `resize` and `orientationchange`. Pixel ratio is read in `setQuality`, not on each resize. No `ResizeObserver`, no `fullscreenchange` handler.
+- Quality tiers `high`, `medium`, `low` (`src/render/qualityConfig.ts`). Auto-detect never starts on `high`: weak devices start `low`, the rest `medium`. Data saver forces `low`. While playing, `watchFrameRate` steps down one tier if average frame time is above 34 ms, up to 3 checks, and never steps up.
+- WebGL context loss: `PlatformShell` pauses, shows "RESTORING GRAPHICS…", and offers a reload after 6 s. The run stays paused after restore.
+- The frame loop returns early while `document.hidden`, and the run pauses on `visibilitychange` and `blur`.
+
+## Network calls and external URLs
+
+**Runtime requests: none to any third party.** There is no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon` in `src/`, `index.html` or `public/`. Verified two ways: a source search, and `scripts/perf-baseline.cjs` recorded **0 requests that left the local server** while loading the title (`docs/PERF_BASELINE.md`).
+
+What the page does request, all same-origin:
+
+| Request | From |
+|---|---|
+| JS and CSS chunks, bundled woff2 fonts | Vite build |
+| GLB models (17) | `GLTFLoader` |
+| `manifest.webmanifest`, icons | `index.html:11-13` |
+| `./sw.js` | `serviceWorker.ts`, production only |
+| `about.html`, `terms.html`, `privacy.html` | iframe in `DocPages.ts`, on click |
+
+External URLs that are present but never fetched:
+
+| URL | Where | Note |
+|---|---|---|
+| `https://chronicleofchagy.netlify.app/` and `/og.png` | `index.html:21,22,29` (`og:url`, `og:image`, `twitter:image`) | Social-card metadata for the old Netlify site. Not a runtime call. Worth updating for the OpenGame page. |
+| `https://threejs.org/`, `https://capacitorjs.com/` | `public/about.html:33-34` | Credit links. `opengame check` finding 1 and 2. |
+| `CHAGY_LIVE_URL` | `capacitor.config.ts` | Build-time, Android only, off by default. |
+
+Browser outputs: `navigator.share`, clipboard write and blob download from the share card (`src/game/social/shareFlow.ts`). Share links are built as `location.origin + location.pathname + ?c=CODE`. On OpenGame that would be the `*.opengame.gg` address, which the brief says never to share. SPEC 6 must replace it with `og.invite.link`.
+
+## Third-party SDKs and OpenGame
+
+- No ad, tracking, payment, sign-in or crypto SDK is bundled. `scripts/forbidden-scan.mjs` passes.
+- `@opengamehq/sdk` 0.5.1 is installed (Apache-2.0) but **not imported by any game code yet**. It enters the bundle in SPEC 2.
+- Under `opengame dev` with the default contract 2027-03 the SDK is not injected, so the game must import it. Verified in SPEC 1: `og.init()` resolves in 1 to 2 ms in a probe page, with `dev-guest` by default and `dev-account` (handle `dev`, `avatar` capability) with `?og-dev-player=signed-in`. Capabilities offered locally: `identity`, `leaderboards`, the SDK's events capability (and `avatar` when signed in). No `radio`. The real game also boots under `opengame dev` (start button enabled, no page errors).
+
+## Dependencies and licenses
+
+Source: `package-lock.json` (176 packages).
+
+**Shipped in the web build or the optional Android app (8):**
+
+| Package | Version | License | Used for |
+|---|---|---|---|
+| three | 0.187.0 | MIT | Renderer |
+| @fontsource/orbitron | 5.3.0 | OFL-1.1 | Font, bundled |
+| @fontsource/rajdhani | 5.3.0 | OFL-1.1 | Font, bundled |
+| @opengamehq/sdk | 0.5.1 | Apache-2.0 | OpenGame services (not yet imported) |
+| @capacitor/core | 9.1.1 | MIT | Android shell only |
+| @capacitor/app | 9.0.2 | MIT | Android back button only |
+| @capacitor/android | 9.1.1 | MIT | Android shell only |
+| tslib | 2.9.1 | 0BSD | Transitive |
+
+**Dev only (168):** MIT 128, ISC 11, BlueOak-1.0.0 12, MPL-2.0 12 (all `lightningcss` platform builds, pulled in by Vite), Apache-2.0 6 (`typescript`, `@dimforge/rapier3d-compat`, `detect-libc`, `elementtree`, `expect-type`, `xcode`), Unlicense 2, BSD-3-Clause 1 (`source-map-js`). Totals across everything: MIT 128, Apache-2.0 7, OFL-1.1 2, ISC 11, BlueOak 12, Unlicense 2, MPL-2.0 12, BSD-3 1, 0BSD 1. None of these prevents browser distribution. The MPL-2.0 packages are build tools and do not ship in `dist/`.
+
+The game code is MIT (`LICENSE`).
+
+## Asset rights to resolve before publishing
+
+`docs/ASSETS.md` is the provenance record, and it is incomplete:
+
+- `chagy.glb`: "Generated with Meshy AI". Credit Meshy on the game page.
+- `squirrel.glb`: "Retrieved from IPFS via Pinata; verify and document rights before redistribution". Rights unconfirmed.
+- `pako.glb`: "Supplied by the project owner; source and rights should be confirmed". Unconfirmed.
+- `src/assets/world/*.glb` (14 files: cottage, tower walker, brute, humanoid and tracker enemies, crab vehicle): **not listed in `ASSETS.md`.** They trace to `docs/asset_manifest.csv`, which covers the 18 incoming source files. Its `license` column reads "owner confirmed rights to use" for every GLB, which is the owner's statement and not a licence. Two files carry a Meshy generator tag (castle tower and pumpkin cottage, filenames stamped 2026-12-03). The crab vehicle filename is stamped 2026-12-04. The four enemy source models list the Blender glTF exporter as generator and have no stated origin.
+
+The jam rules require licences that permit browser distribution and a credit list on the game page (SPEC 10). These are owner decisions, so I have not changed any asset or doc here.
+
+## Known gaps relevant to later specs
+
+| Gap | Spec |
+|---|---|
+| No `og` layer, no host pause or mute handling | 2, 5 |
+| Normal runs have no leaderboard-ready summary and no clear end | 3, 7 |
+| No gamepad, rebinding or volume control | 7 |
+| Save has no migration | 7 |
+| `fullscreenchange` and DPR change on resize not handled | 8 |
+| Initial JS about 378 kB gzip against a 250 kB project budget | 8 |
+| `index.html` social-card URLs point at the old Netlify site | 10 |
