@@ -116,3 +116,22 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 - Re-ran the earlier browser scripts after these changes (settings, offline, slices B, C, D): all pass.
 - Found by the new soak and leak tools and fixed: pizza and cage meshes were never disposed (about 8 geometries a run), and lookup tables keyed by enemy kept dead enemies alive.
 - Not verified: frame rate on a real GPU, GPU memory, first-download size against the 250 kB gzip budget (it is 426 kB, was 424 kB; see `docs/PERF_BASELINE.md`), a context loss while loading.
+
+## SPEC 9: the repair loop as a tool
+
+- New: `scripts/og-check.mjs` (`npm run og:check`) runs `opengame check . --build --json` and, for every finding, prints the fault, the certainty and what the loop says to do (game and certain: apply the smallest fix and run `verify`; game and heuristic: read the evidence first; platform: do not edit working code, follow `retry`; unknown: wait). A finding already read and accepted is listed from `scripts/known-findings.json` with the row of this file that explains it. **A finding that is not on that list is NEW and makes the tool exit 1** until it is read, decided, logged here and either fixed or added to the list. `--log` appends the run below.
+- Accepted findings (the three in Run 1) are keyed by check, file (build hash and built-file line numbers removed) and text, so a new chunk hash does not make them look new, but a changed line in `about.html` does.
+- Error handling the tool prints: exit 5 or `fault: platform`: no edits, follow `retry` and `retryAfterSeconds`; `upload_restarted`, `deploy_day_limited`, `upload_expired`: follow `next`, or `opengame deploy . --json --idempotency-key "retry-$(date +%s)"`; exit 4: wait; exit 3: sign in; exit 6: `opengame upgrade`.
+- Pre-empts (before OpenGame sees them): `case-mismatch` and `missing-import` (`scripts/lint-filenames.mjs`, and inside the build `scripts/preempt.mjs`), `static_build_required` and `bare-import` (`scripts/preempt.mjs`), `ice-server` (`scripts/preempt.mjs`: real WebRTC relay terms fail; a property merely named `stun` is a noted look-alike). Each has a test that builds a small broken site and expects the right label (`tests/preemptCli.test.ts`).
+- Found while building it: my first `bare-import` rule flagged three.js's warning text `from "srgb-linear"` and its `Color.from("srgb-linear")` method. Fixed by matching only the minified keyword forms. Recorded here because it is the kind of heuristic false positive the loop is about.
+- `opengame deploy . --dry-run` builds, checks and packages without uploading. `npm run predeploy -- --rehearse` runs it after the other steps. It was run here, logged out: the dry run built, checked and packaged the game and uploaded nothing (it is local; it needs no login).
+
+### Check run 2026-12-11 00:21 UTC (scripts/og-check.mjs --build), exit 0
+
+| Check | Fault | Certainty | Where | Decision |
+|---|---|---|---|---|
+| outbound-origin | game | heuristic | about.html:33 | accepted: A credit link on a static page. Nothing is fetched. Kept as a credit. (docs/OG_FINDINGS.md, Run 1, row 1) |
+| outbound-origin | game | heuristic | about.html:34 | accepted: A credit link on a static page. Nothing is fetched. Kept as a credit. (docs/OG_FINDINGS.md, Run 1, row 2) |
+| ice-server | game | heuristic | assets/index-72jUsMlH.js:2 | accepted: False positive: r.present.stun is the PAKO present ability's stun time (src/core/allies/pakoAbilities.ts). The game has no WebRTC code. (docs/OG_FINDINGS.md, Run 1, row 3) |
+
+Not verified in SPEC 9: a real upload (no login, and no deploy without the owner's yes), review and publish on the hosted side, and the hooks firing inside Kiro (they are written to the hook format; the hook script was fed the hook's JSON by hand and answered as designed: ordinary commands pass, a dry run passes, a deploy with a forbidden term in the repository is blocked with exit 2, a clean deploy gets an "ask").

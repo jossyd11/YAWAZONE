@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Pre-deploy checks before opengame deploy or publish",
+      "trigger": "PreToolUse",
+      "description": "For opengame deploy, publish or submit: forbidden-content scan, file-name lint, opengame check . --build, build-output checks and a size and file-count report. Blocks on any failure; when all pass it asks the owner to confirm.",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hook-predeploy.mjs",
+        "timeout": 300
+      }
+    }
+  ]
+}

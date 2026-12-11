@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "File-name lint and asset budget when an asset is added",
+      "trigger": "PostFileCreate",
+      "description": "A new asset must have a lowercase name (the case-mismatch finding), stay inside its size budget, and have its source and licence recorded.",
+      "matcher": "(^|/)(src/assets|public)/",
+      "action": {
+        "type": "command",
+        "command": "node scripts/lint-filenames.mjs; node scripts/check-assets.mjs | grep -v '^ok ' ; echo 'Reminder: record the source and licence of the new asset in docs/ASSETS.md'",
+        "timeout": 60
+      }
+    }
+  ]
+}
