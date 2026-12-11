@@ -135,3 +135,8 @@ Approved by the owner. Built from branch `opengame-jam/spec-6-challenges` (commi
 | ice-server | game | heuristic | assets/index-72jUsMlH.js:2 | accepted: False positive: r.present.stun is the PAKO present ability's stun time (src/core/allies/pakoAbilities.ts). The game has no WebRTC code. (docs/OG_FINDINGS.md, Run 1, row 3) |
 
 Not verified in SPEC 9: a real upload (no login, and no deploy without the owner's yes), review and publish on the hosted side, and the hooks firing inside Kiro (they are written to the hook format; the hook script was fed the hook's JSON by hand and answered as designed: ordinary commands pass, a dry run passes, a deploy with a forbidden term in the repository is blocked with exit 2, a clean deploy gets an "ask").
+
+## SPEC 10
+- `opengame check . --build` exit 0, same 3 accepted findings (`npm run og:check`). Scanner clean. `npm run predeploy -- --rehearse` passes.
+- QA found one real bug and it is fixed: on windows under about 940 px high the title screen was centred but taller than the window and could not scroll, so its top and bottom were cut off and the controls could not be reached. Fixed in `src/style.css`; `scripts/qa-windows.cjs` covers it at every size.
+- Not verified: Firefox, Safari, Edge and real Chrome (the sandbox cannot run them); the hosted service for career XP, the real avatar images and the real invite address; peak memory and frame rate at 1080p (no GPU).

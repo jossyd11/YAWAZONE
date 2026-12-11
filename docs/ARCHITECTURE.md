@@ -247,3 +247,7 @@ The jam rules require licences that permit browser distribution and a credit lis
 - `scripts/og-check.mjs` (repair loop), `lint-filenames.mjs`, `preempt.mjs`, `predeploy.mjs`, `hook-predeploy.mjs`; pure logic in `scripts/lib/`. `npm run og:check | lint:files | preempt | predeploy`.
 - Hooks in `.kiro/hooks`: manifest save runs `og-check`; any `opengame deploy | publish | submit` command is checked first and then needs the owner's confirmation; a new asset is name-linted.
 - Runbook: `docs/RELEASE.md`. Latest report: `docs/DEPLOY_REPORT.md`. Accepted findings: `scripts/known-findings.json`.
+
+## QA (SPEC 10)
+- `docs/QA_REPORT.md` is the matrix and its results; `docs/SUBMISSION.md` holds the entry plan, the proposed page copy and the publish checklist.
+- Scripts: `qa-windows.cjs` (the five OpenGame window sizes plus four, touch), `qa-controls.cjs`, `qa-offline.cjs`, `qa-features.cjs` (offline, `opengame dev` guest and signed-in, leaderboards, OG, radio with a stand-in, invites, seeds), `qa-memory.cjs`, `qa-shots.cjs`. They need `playwright`; `qa-features` also needs the `opengame` CLI on PATH.
