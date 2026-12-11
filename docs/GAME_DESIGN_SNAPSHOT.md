@@ -4,6 +4,8 @@ YAWAZONE (code name "Chronicle of CHAGY"), taken 2026-12-10 from the code at com
 
 **How this was checked.** Constants and structure were read from the code. I re-checked these against the source myself: `TIER_KILLS`, `ENEMY_STATS`, `DEBT_MAX` and `BACKLASH_RESET`, `PLAYER_MAX_HP`, `outcomeFor`, that `SocialFeature.endRun` returns `null` for a normal run, that `waves.ts` composition is unused, and that `src` has no gamepad code. The other numbers (weapon, power-up, boss, drop and mission values) come from a read-only code review and were not individually re-checked.
 
+> **Changes since this snapshot (SPEC 2 to 9, 2026-12-10 and 11).** Points 2, 3 and 5 below are no longer true. Killing MARU now ends every run in victory (the boss win feeds the leaderboard); every run submits its score to the boards; there is a volume control, key rebinding, a Settings screen, a Credits screen and a first-run tutorial. New since: three run missions and a 1-of-3 upgrade at each tier-up with synergies; a persistent mission board, a coin shop and cosmetics; Daily and friend-challenge worlds; the player's OG as a companion; OG Radio; reduced-motion and shape cues. See `docs/ARCHITECTURE.md` and `.kiro/specs/`. The rest of this file is left as it was taken.
+
 ## Things that differ from what the README or the brief suggests
 
 1. **There are no waves.** The game is an open-world, tier-based free-roam game. `src/core/waves.ts` (`FINAL_WAVE = 5`, `waveComposition`, `spawnQueue`) is not called from the live game. Only `EnemyKind` and `THREAT` are imported from that file. The brief's `wave` column has no equivalent except `tier` (0 to 4).

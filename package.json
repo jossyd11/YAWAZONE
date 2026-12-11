@@ -19,7 +19,12 @@
     "lint:files": "node scripts/lint-filenames.mjs",
     "preempt": "node scripts/preempt.mjs",
     "predeploy": "node scripts/predeploy.mjs",
-    "perf:soak": "node scripts/soak.cjs --minutes=30"
+    "perf:soak": "node scripts/soak.cjs --minutes=30",
+    "qa:windows": "node scripts/qa-windows.cjs",
+    "qa:controls": "node scripts/qa-controls.cjs",
+    "qa:offline": "node scripts/qa-offline.cjs",
+    "qa:features": "node scripts/qa-features.cjs",
+    "qa:memory": "node scripts/qa-memory.cjs"
   },
   "dependencies": {
     "@capacitor/android": "9.1.1",
