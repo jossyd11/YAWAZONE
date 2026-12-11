@@ -242,3 +242,8 @@ The jam rules require licences that permit browser distribution and a credit lis
 - Resize: `scheduleResize` coalesces every trigger into one resize per frame; `GameRenderer.resize` skips unchanged sizes.
 - Disposal: `render/disposeTree.ts` frees the geometry and materials of anything thrown away (pizza slices, cages).
 - Tools: `scripts/soak.cjs`, `leak-hunt.cjs`, `verify-resilience.cjs`, `verify-loading.cjs`, `perf-baseline.cjs`. The numbers are in `docs/PERF_BASELINE.md`.
+
+## Release pipeline (SPEC 9)
+- `scripts/og-check.mjs` (repair loop), `lint-filenames.mjs`, `preempt.mjs`, `predeploy.mjs`, `hook-predeploy.mjs`; pure logic in `scripts/lib/`. `npm run og:check | lint:files | preempt | predeploy`.
+- Hooks in `.kiro/hooks`: manifest save runs `og-check`; any `opengame deploy | publish | submit` command is checked first and then needs the owner's confirmation; a new asset is name-linted.
+- Runbook: `docs/RELEASE.md`. Latest report: `docs/DEPLOY_REPORT.md`. Accepted findings: `scripts/known-findings.json`.

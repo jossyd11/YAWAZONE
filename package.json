@@ -14,7 +14,12 @@
     "typecheck": "tsc --noEmit",
     "check:assets": "node scripts/check-assets.mjs",
     "android:sync": "npm run build && cap sync android",
-    "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease"
+    "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease",
+    "og:check": "node scripts/og-check.mjs --build",
+    "lint:files": "node scripts/lint-filenames.mjs",
+    "preempt": "node scripts/preempt.mjs",
+    "predeploy": "node scripts/predeploy.mjs",
+    "perf:soak": "node scripts/soak.cjs --minutes=30"
   },
   "dependencies": {
     "@capacitor/android": "9.1.1",

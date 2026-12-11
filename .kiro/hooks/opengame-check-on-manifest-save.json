@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "opengame check when opengame.json is saved",
+      "trigger": "PostFileSave",
+      "description": "Runs the repair loop's check (opengame check .) after the manifest changes and lists each finding with its fault, certainty and what to do.",
+      "matcher": "(^|/)opengame\\.json$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/og-check.mjs",
+        "timeout": 120
+      }
+    }
+  ]
+}

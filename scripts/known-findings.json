@@ -1,0 +1,17 @@
+[
+  {
+    "key": "outbound-origin|about.html|33|about.html line N reaches threejs.org.",
+    "row": "docs/OG_FINDINGS.md, Run 1, row 1",
+    "note": "A credit link on a static page. Nothing is fetched. Kept as a credit."
+  },
+  {
+    "key": "outbound-origin|about.html|34|about.html line N reaches capacitorjs.com.",
+    "row": "docs/OG_FINDINGS.md, Run 1, row 2",
+    "note": "A credit link on a static page. Nothing is fetched. Kept as a credit."
+  },
+  {
+    "key": "ice-server|assets/index-HASH.js||assets/index-HASH.js line N names the relay r.present.stun.",
+    "row": "docs/OG_FINDINGS.md, Run 1, row 3",
+    "note": "False positive: r.present.stun is the PAKO present ability's stun time (src/core/allies/pakoAbilities.ts). The game has no WebRTC code."
+  }
+]
