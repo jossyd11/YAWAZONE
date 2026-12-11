@@ -59,9 +59,7 @@ The game requires a browser with WebGL 2. On desktop, use a mouse and keyboard; 
 - `.kiro` — project steering, specifications and hooks
 - `docs` — project status, story and asset documentation
 
-## Play
-
-Live version: https://chronicleofchagy.netlify.app/
+## Play now
 
 ## Assets and license
 
