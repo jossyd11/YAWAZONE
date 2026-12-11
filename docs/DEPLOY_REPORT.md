@@ -1,6 +1,6 @@
 # Deploy report
 
-Written by `scripts/predeploy.mjs` on 2026-12-11 03:59 UTC. Commit 428ad2d. CLI 0.13.17.
+Written by `scripts/predeploy.mjs` on 2026-12-11 09:31 UTC. Commit 1c5737e. CLI 0.13.17.
 
 Result: **READY for the owner to approve a deploy**.
 
@@ -13,7 +13,6 @@ Result: **READY for the owner to approve a deploy**.
 | opengame check . --build | pass | exit 0, 44 files, 3 accepted finding(s), 0 new |
 | Build-output checks | pass | preempt: clean (44 files, 39 references checked in dist/) /   note: ice-server look-alike in assets/index-CZ4saNES.js: r.present.stun, e.stun, t.stun, n.stun, this.p.stun, r.stun (a property named stun; the PAKO present's stun time) |
 | Size and file count | pass | 44 files, 13,651,877 bytes |
-| Rehearsal: opengame deploy . --dry-run | pass | built, checked and packaged; nothing uploaded |
 
 ## Size and file count
 

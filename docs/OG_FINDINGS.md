@@ -140,3 +140,25 @@ Not verified in SPEC 9: a real upload (no login, and no deploy without the owner
 - `opengame check . --build` exit 0, same 3 accepted findings (`npm run og:check`). Scanner clean. `npm run predeploy -- --rehearse` passes.
 - QA found one real bug and it is fixed: on windows under about 940 px high the title screen was centred but taller than the window and could not scroll, so its top and bottom were cut off and the controls could not be reached. Fixed in `src/style.css`; `scripts/qa-windows.cjs` covers it at every size.
 - Not verified: Firefox, Safari, Edge and real Chrome (the sandbox cannot run them); the hosted service for career XP, the real avatar images and the real invite address; peak memory and frame rate at 1080p (no GPU).
+
+
+## Second private preview, 2026-12-11
+
+Deployed on the owner's go-ahead ("READY, LET'S GO"), signed in as @jossyd11 by device login, from commit `1c5737e` (branch `opengame-jam/spec-10-qa-submission`, which contains the work of SPECs 2 to 10). `npm run predeploy` was READY first. Nothing was published, submitted or entered in the jam.
+
+| Item | Value |
+|---|---|
+| Command | `opengame deploy . --wait --json` (31.6 s in all) |
+| Game | public id `xtf5dfkbsu` (the same game as the first preview) |
+| Release | `8092c595-d4f5-4843-b6ab-dc80d4c517e1` |
+| Private preview | https://opengame.io/g/xtf5dfkbsu?preview=8092c595-d4f5-4843-b6ab-dc80d4c517e1 |
+| Deployment page | https://opengame.io/settings/deployments/b85e806e-dda7-41e9-9654-94380005645d |
+| Submission | SUB-9579, `jam: null` |
+| Review | Playtesting, then **passed**: state `awaiting_details` ("Ready to publish"), outcome `publish`, no findings against the game |
+| Allowance after | 2 of 5 deploys today; 0 of 2 jam entries |
+
+One finding came back, and it is not a fault: `engine`, `fault: unknown`, `certainty: heuristic`, `retry: never`, "Built with Three.js r187. The playtest checks that it runs." The fix text says "Nothing to do", and the playtest did pass. No change was made.
+
+The deploy page said the game would run at `https://zu9u8q6skukm.opengame.gg` once published. The game never shares that address (SPEC 6).
+
+Signed out and the token revoked afterwards (`opengame logout`).

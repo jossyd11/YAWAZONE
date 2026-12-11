@@ -36,8 +36,8 @@ Only a **published** entry is judged. A private preview is not an entry. You can
 | Engine | three.js (declared automatically) |
 | Players | single player; leaderboards and challenges are asynchronous (`players: auto`) |
 | Controller | none (optional per the rules) |
-| Private preview from the first deploy | `https://opengame.io/g/xtf5dfkbsu?preview=a5a496e6-e4de-4ff1-84c0-2db00904fe7a` (an earlier build; the game has changed a great deal since) |
-| Jam entries used | 0 of 2 |
+| Latest private preview (2026-12-11, SPEC 10 build) | https://opengame.io/g/xtf5dfkbsu?preview=8092c595-d4f5-4843-b6ab-dc80d4c517e1 . Review passed: "Ready to publish" (SUB-9579). Details and the publish confirmation are on https://opengame.io/settings/deployments/b85e806e-dda7-41e9-9654-94380005645d |
+| Jam entries used | 0 of 2 (the preview is not in the jam; `jam: null`) |
 | Build today | 44 files, 13.7 MB; 5.9 MB to reach the title; `opengame check . --build` passes |
 
 ## 3. Game page copy (proposed, for your approval)
